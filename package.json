@@ -1,0 +1,20 @@
+{
+  "name": "kk-fishing-backend",
+  "version": "0.1.0",
+  "description": "Backend REST API untuk KK Fishing - Sistem Informasi Manajemen Pemancingan dan Pemesanan Kantin",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": ["kk-fishing", "express", "rest-api", "umkm"],
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
