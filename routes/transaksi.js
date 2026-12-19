@@ -5,10 +5,13 @@ const transaksiController = require('../controllers/transaksiController');
 
 const router = express.Router();
 
+// Baca: Customer(miliknya) + Admin(semua); Kasir ditolak (di controller).
 router.get('/', authenticate, transaksiController.getAll);
 router.get('/:id', authenticate, transaksiController.getById);
-router.post('/', authenticate, authorize('ADMIN', 'KASIR'), transaksiController.create);
-router.put('/:id', authenticate, authorize('ADMIN', 'KASIR'), transaksiController.update);
+
+// Tulis transaksi: Admin saja (SRS 4.3: kasir tidak menangani transaksi).
+router.post('/', authenticate, authorize('ADMIN'), transaksiController.create);
+router.put('/:id', authenticate, authorize('ADMIN'), transaksiController.update);
 router.delete('/:id', authenticate, authorize('ADMIN'), transaksiController.delete);
 
 module.exports = router;

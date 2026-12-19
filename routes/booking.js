@@ -5,10 +5,17 @@ const bookingController = require('../controllers/bookingController');
 
 const router = express.Router();
 
+// Baca: Customer(miliknya) + Admin(semua) — di controller.
 router.get('/', authenticate, bookingController.getAll);
 router.get('/:id', authenticate, bookingController.getById);
+
+// Buat booking: customer (identitas dari token).
 router.post('/', authenticate, bookingController.create);
+
+// Ubah status booking: admin/kasir.
 router.patch('/:id/status', authenticate, authorize('ADMIN', 'KASIR'), bookingController.updateStatus);
+
+// Batal booking: customer(miliknya) atau admin — di controller.
 router.patch('/:id/cancel', authenticate, bookingController.cancel);
 
 module.exports = router;

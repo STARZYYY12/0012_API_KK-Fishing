@@ -1,8 +1,12 @@
 const Booking = require('../models/booking');
 
+const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
+
 exports.getAll = async (req, res) => {
   try {
-    const data = await Booking.findAll();
+    // SRS 4.3: booking = Customer(miliknya), Admin(semua).
+    const where = req.user.role === 'CUSTOMER' ? { userId: req.user.id } : {};
+    const data = await Booking.findAll({ where });
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -13,6 +17,7 @@ exports.getById = async (req, res) => {
   try {
     const data = await Booking.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
+    if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -21,8 +26,15 @@ exports.getById = async (req, res) => {
 
 exports.create = async (req, res) => {
   try {
-    const { userId, kolamId, tanggal, jamMulai, jamSelesai } = req.body;
-    const data = await Booking.create({ userId, kolamId, tanggal, jamMulai, jamSelesai });
+    const { kolamId, tanggal, jamMulai, jamSelesai } = req.body;
+    // Identitas dari token, bukan body (REQ-RBAC-4)
+    const data = await Booking.create({
+      userId: req.user.id,
+      kolamId,
+      tanggal,
+      jamMulai,
+      jamSelesai,
+    });
     res.status(201).json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -33,6 +45,8 @@ exports.updateStatus = async (req, res) => {
   try {
     const data = await Booking.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
+    // Status booking diubah admin/kasir (route membatasi)
+    if (req.user.role === 'CUSTOMER') return deny(res);
     await data.update({ status: req.body.status });
     res.json({ success: true, data });
   } catch (err) {
@@ -44,6 +58,10 @@ exports.cancel = async (req, res) => {
   try {
     const data = await Booking.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
+    if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
+    if (data.status === 'BERLANGSUNG') {
+      return res.status(400).json({ success: false, message: 'Booking berlangsung tidak bisa dibatalkan' });
+    }
     await data.update({ status: 'DIBATALKAN' });
     res.json({ success: true, data });
   } catch (err) {
