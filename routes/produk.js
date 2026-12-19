@@ -7,8 +7,9 @@ const router = express.Router();
 
 router.get('/', produkController.getAll);
 router.get('/:id', produkController.getById);
-router.post('/', authenticate, authorize('ADMIN', 'KASIR'), produkController.create);
-router.put('/:id', authenticate, authorize('ADMIN', 'KASIR'), produkController.update);
+// Tulis: Admin saja (kasir tidak boleh kelola kolam/menu/kategori sesuai keputusan)
+router.post('/', authenticate, authorize('ADMIN'), produkController.create);
+router.put('/:id', authenticate, authorize('ADMIN'), produkController.update);
 router.delete('/:id', authenticate, authorize('ADMIN'), produkController.delete);
 
 module.exports = router;

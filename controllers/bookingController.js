@@ -59,8 +59,9 @@ exports.cancel = async (req, res) => {
     const data = await Booking.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
     if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
-    if (data.status === 'BERLANGSUNG') {
-      return res.status(400).json({ success: false, message: 'Booking berlangsung tidak bisa dibatalkan' });
+    // Keputusan: customer hanya boleh batal saat PENDING
+    if (data.status !== 'PENDING') {
+      return res.status(400).json({ success: false, message: 'Booking hanya bisa dibatalkan saat PENDING' });
     }
     await data.update({ status: 'DIBATALKAN' });
     res.json({ success: true, data });

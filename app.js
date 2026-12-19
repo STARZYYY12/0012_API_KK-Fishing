@@ -11,7 +11,6 @@ const produkRoutes = require("./routes/produk");
 const keranjangRoutes = require("./routes/keranjang");
 const pesananRoutes = require("./routes/pesanan");
 const transaksiRoutes = require("./routes/transaksi");
-const hasilPancingRoutes = require("./routes/hasil_pancing");
 
 const app = express();
 
@@ -20,7 +19,7 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Health check: untuk memastikan server berjalan
+// Health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -40,7 +39,6 @@ app.use("/api/produk", produkRoutes);
 app.use("/api/keranjang", keranjangRoutes);
 app.use("/api/pesanan", pesananRoutes);
 app.use("/api/transaksi", transaksiRoutes);
-app.use("/api/hasil-pancing", hasilPancingRoutes);
 
 // Handler untuk route yang tidak ditemukan
 app.use((req, res) => {
@@ -54,10 +52,7 @@ app.use((req, res) => {
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(err.status || 500).json({
-    success: false,
-    message: err.message || "Terjadi kesalahan pada server",
-  });
+  res.status(err.status || 500).json({ success: false, message: err.message || "Terjadi kesalahan pada server" });
 });
 
 module.exports = app;

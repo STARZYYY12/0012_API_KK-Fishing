@@ -40,13 +40,13 @@ exports.createFromCart = async (req, res) => {
       return res.status(400).json({ success: false, message: 'bookingId, kolamId, dan itemIds wajib diisi' });
     }
 
-    // Booking harus milik user dan belum dibatalkan (SRS BR-4)
+    // Booking milik user, belum dibatalkan, dan wajib DISETUJUI atau BERLANGSUNG (SRS BR-4)
     const booking = await Booking.findByPk(bookingId);
     if (!booking || booking.userId !== userId) {
       return res.status(403).json({ success: false, message: 'Booking bukan milik Anda' });
     }
-    if (booking.status === 'DIBATALKAN') {
-      return res.status(400).json({ success: false, message: 'Booking dibatalkan' });
+    if (!['DISETUJUI', 'BERLANGSUNG'].includes(booking.status)) {
+      return res.status(400).json({ success: false, message: 'Booking harus DISETUJUI atau BERLANGSUNG untuk dipesan' });
     }
 
     const items = await KeranjangBelanja.findAll({
