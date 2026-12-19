@@ -4,11 +4,15 @@ const app = require('./app');
 const sequelize = require('./config/database');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
+const kolamRoutes = require('./routes/kolam');
+const profileRoutes = require('./routes/profile');
 
 const PORT = process.env.PORT || 3000;
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/kolam', kolamRoutes);
+app.use('/api/profile', profileRoutes);
 
 sequelize
   .sync({ alter: false })

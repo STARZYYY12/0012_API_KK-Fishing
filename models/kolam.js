@@ -1,0 +1,17 @@
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Kolam = sequelize.define('Kolam', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  kode: { type: DataTypes.STRING(10), unique: true },
+  nama: { type: DataTypes.STRING(100), allowNull: false },
+  jenisIkan: { type: DataTypes.STRING(50) },
+  kapasitas: { type: DataTypes.INTEGER, defaultValue: 0 },
+  status: { type: DataTypes.ENUM('TERSEDIA', 'PENGGUNAAN', 'TERPAKAI'), defaultValue: 'TERSEDIA' },
+}, {
+  tableName: 'kolam',
+  underscored: true,
+  timestamps: true,
+});
+
+module.exports = Kolam;
