@@ -8,7 +8,7 @@ const Pesanan = sequelize.define('Pesanan', {
   kolamId: { type: DataTypes.INTEGER, allowNull: false },
   userId: { type: DataTypes.INTEGER, allowNull: false },
   status: {
-    type: DataTypes.ENUM('PENDING', 'DITERIMA', 'DIPROSES', 'SIAP_DIANTAR', 'SELESAI'),
+    type: DataTypes.ENUM('PENDING', 'DITERIMA', 'DIPROSES', 'SIAP_DIANTAR', 'SELESAI', 'DIBATALKAN'),
     defaultValue: 'PENDING',
   },
   totalHarga: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
