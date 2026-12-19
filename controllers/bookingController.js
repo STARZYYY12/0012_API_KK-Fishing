@@ -58,10 +58,19 @@ exports.cancel = async (req, res) => {
   try {
     const data = await Booking.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
-    if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
-    // Keputusan: customer hanya boleh batal saat PENDING
-    if (data.status !== 'PENDING') {
-      return res.status(400).json({ success: false, message: 'Booking hanya bisa dibatalkan saat PENDING' });
+    if (req.user.role === 'CUSTOMER') {
+      if (data.userId !== req.user.id) return deny(res);
+      // Customer: hanya bisa batal saat PENDING
+      if (data.status !== 'PENDING') {
+        return res.status(400).json({ success: false, message: 'Customer hanya bisa membatalkan booking saat PENDING' });
+      }
+    } else if (req.user.role === 'ADMIN') {
+      // Admin: boleh PENDING atau DISETUJUI (sebelum BERLANGSUNG)
+      if (!['PENDING', 'DISETUJUI'].includes(data.status)) {
+        return res.status(400).json({ success: false, message: 'Admin hanya bisa membatalkan booking PENDING atau DISETUJUI (sebelum BERLANGSUNG)' });
+      }
+    } else {
+      return deny(res); // KASIR tidak boleh kelola booking
     }
     await data.update({ status: 'DIBATALKAN' });
     res.json({ success: true, data });

@@ -16,6 +16,6 @@ router.post('/', authenticate, bookingController.create);
 router.patch('/:id/status', authenticate, authorize('ADMIN', 'KASIR'), bookingController.updateStatus);
 
 // Batal booking: customer(miliknya) atau admin — di controller.
-router.patch('/:id/cancel', authenticate, bookingController.cancel);
+router.patch('/:id/cancel', authenticate, authorize('ADMIN', 'CUSTOMER'), bookingController.cancel);
 
 module.exports = router;
