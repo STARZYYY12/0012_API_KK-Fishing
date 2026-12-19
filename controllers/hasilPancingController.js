@@ -1,13 +1,13 @@
 const HasilPancing = require('../models/hasil_pancing');
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
+const adminOnly = (req, res) => req.user.role === 'ADMIN';
 
+// Keputusan proyek: hasil pancing hanya untuk Admin (customer & kasir tidak diizinkan).
 exports.getAll = async (req, res) => {
   try {
-    // SRS B.4/4.3: hasil pemancingan = Customer(miliknya); Admin boleh lihat semua (oversight); Kasir tidak berhak.
-    if (req.user.role === 'KASIR') return deny(res);
-    const where = req.user.role === 'CUSTOMER' ? { userId: req.user.id } : {};
-    const data = await HasilPancing.findAll({ where });
+    if (!adminOnly(req, res)) return deny(res);
+    const data = await HasilPancing.findAll();
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -16,10 +16,9 @@ exports.getAll = async (req, res) => {
 
 exports.getById = async (req, res) => {
   try {
+    if (!adminOnly(req, res)) return deny(res);
     const data = await HasilPancing.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Hasil pancing tidak ditemukan' });
-    if (req.user.role === 'KASIR') return deny(res);
-    if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -28,8 +27,8 @@ exports.getById = async (req, res) => {
 
 exports.create = async (req, res) => {
   try {
+    if (!adminOnly(req, res)) return deny(res);
     const { kolamId, jumlahIkan, bobotTotal, tanggal, catatan } = req.body;
-    // Identitas selalu dari token (REQ-RBAC-4), bukan dari body.
     const data = await HasilPancing.create({
       userId: req.user.id,
       kolamId,
@@ -46,12 +45,10 @@ exports.create = async (req, res) => {
 
 exports.update = async (req, res) => {
   try {
+    if (!adminOnly(req, res)) return deny(res);
     const data = await HasilPancing.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Hasil pancing tidak ditemukan' });
-    if (req.user.role === 'KASIR') return deny(res);
-    if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
-    const { userId, ...payload } = req.body; // jangan izinkan ubah pemilik
-    await data.update(payload);
+    await data.update(req.body);
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -60,10 +57,9 @@ exports.update = async (req, res) => {
 
 exports.delete = async (req, res) => {
   try {
+    if (!adminOnly(req, res)) return deny(res);
     const data = await HasilPancing.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Hasil pancing tidak ditemukan' });
-    if (req.user.role === 'KASIR') return deny(res);
-    if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
     await data.destroy();
     res.json({ success: true, message: 'Hasil pancing dihapus' });
   } catch (err) {
