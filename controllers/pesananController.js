@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const sequelize = require('../config/database');
 const Pesanan = require('../models/pesanan');
 const DetailPesanan = require('../models/detail_pesanan');
 const KeranjangBelanja = require('../models/keranjang_belanja');
@@ -31,42 +32,62 @@ exports.getById = async (req, res) => {
   }
 };
 
-// Buat pesanan dari keranjang belanja (customer). Identitas dari token (REQ-RBAC-4).
+// Buat pesanan dari keranjang (customer). ATOMIK + kunci baris (FOR UPDATE):
+// stok dicek & dikurangi dalam satu transaksi, sehingga tidak negatif/salah hitung.
 exports.createFromCart = async (req, res) => {
+  const t = await sequelize.transaction();
   try {
     const { bookingId, kolamId, itemIds } = req.body;
     const userId = req.user.id;
     if (!bookingId || !kolamId || !itemIds || itemIds.length === 0) {
+      await t.rollback();
       return res.status(400).json({ success: false, message: 'bookingId, kolamId, dan itemIds wajib diisi' });
     }
 
-    // Booking milik user, belum dibatalkan, dan wajib DISETUJUI atau BERLANGSUNG (SRS BR-4)
-    const booking = await Booking.findByPk(bookingId);
+    // Booking milik user & wajib DISETUJUI atau BERLANGSUNG (SRS BR-4)
+    const booking = await Booking.findByPk(bookingId, { transaction: t });
     if (!booking || booking.userId !== userId) {
+      await t.rollback();
       return res.status(403).json({ success: false, message: 'Booking bukan milik Anda' });
     }
     if (!['DISETUJUI', 'BERLANGSUNG'].includes(booking.status)) {
+      await t.rollback();
       return res.status(400).json({ success: false, message: 'Booking harus DISETUJUI atau BERLANGSUNG untuk dipesan' });
     }
 
     const items = await KeranjangBelanja.findAll({
       where: { id: { [Op.in]: itemIds } },
+      transaction: t,
     });
     if (items.length === 0) {
+      await t.rollback();
       return res.status(400).json({ success: false, message: 'Keranjang kosong' });
     }
 
-    const produkIds = items.map((i) => i.produkKantinId);
-    const produkList = await ProdukKantin.findAll({ where: { id: { [Op.in]: produkIds } } });
+    // Kunci baris produk (satu per id) agar tidak ada perubahan stok bersamaan
+    const productIds = [...new Set(items.map((i) => i.produkKantinId))];
+    for (const pid of productIds) {
+      await sequelize.query(
+        'SELECT id FROM produk_kantin WHERE id = :id FOR UPDATE',
+        { replacements: { id: pid }, transaction: t }
+      );
+    }
+    const produks = await ProdukKantin.findAll({ where: { id: { [Op.in]: productIds } }, transaction: t });
+    const stokMap = {};
     const hargaMap = {};
-    produkList.forEach((p) => { hargaMap[p.id] = Number(p.harga); });
+    produks.forEach((p) => { stokMap[p.id] = p.stok; hargaMap[p.id] = Number(p.harga); });
 
-    let totalHarga = 0;
     for (const item of items) {
-      totalHarga += Number(item.jumlah) * (hargaMap[item.produkKantinId] || 0);
+      if ((stokMap[item.produkKantinId] || 0) < item.jumlah) {
+        await t.rollback();
+        return res.status(400).json({ success: false, message: 'Stok tidak cukup untuk produk id ' + item.produkKantinId });
+      }
     }
 
-    const pesanan = await Pesanan.create({ bookingId, kolamId, userId, totalHarga });
+    let totalHarga = 0;
+    for (const item of items) totalHarga += Number(item.jumlah) * (hargaMap[item.produkKantinId] || 0);
+
+    const pesanan = await Pesanan.create({ bookingId, kolamId, userId, totalHarga }, { transaction: t });
 
     for (const item of items) {
       await DetailPesanan.create({
@@ -74,13 +95,73 @@ exports.createFromCart = async (req, res) => {
         produkKantinId: item.produkKantinId,
         jumlah: item.jumlah,
         hargaSatuan: hargaMap[item.produkKantinId] || 0,
-      });
+      }, { transaction: t });
+      await sequelize.query(
+        'UPDATE produk_kantin SET stok = stok - :qty WHERE id = :id',
+        { replacements: { qty: item.jumlah, id: item.produkKantinId }, transaction: t }
+      );
     }
 
-    await KeranjangBelanja.destroy({ where: { id: { [Op.in]: itemIds } } });
+    await KeranjangBelanja.destroy({ where: { id: { [Op.in]: itemIds } }, transaction: t });
 
+    await t.commit();
     res.status(201).json({ success: true, data: pesanan });
   } catch (err) {
+    await t.rollback();
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// Batalkan pesanan (admin/kasir) sebelum DIPROSES: ATOMIK + kunci baris, stok kembali.
+exports.cancel = async (req, res) => {
+  const t = await sequelize.transaction();
+  try {
+    const id = req.params.id;
+
+    // Kunci baris pesanan
+    const [rows] = await sequelize.query(
+      'SELECT id, status FROM pesanan WHERE id = :id FOR UPDATE',
+      { replacements: { id }, transaction: t }
+    );
+    if (rows.length === 0) {
+      await t.rollback();
+      return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan' });
+    }
+    const pesananStatus = rows[0].status;
+
+    if (req.user.role === 'CUSTOMER') {
+      await t.rollback();
+      return deny(res); // customer tidak boleh batalkan pesanan
+    }
+    if (!['PENDING', 'DITERIMA'].includes(pesananStatus)) {
+      await t.rollback();
+      return res.status(400).json({ success: false, message: 'Pesanan hanya bisa dibatalkan sebelum DIPROSES' });
+    }
+
+    const details = await DetailPesanan.findAll({ where: { pesananId: id }, transaction: t });
+    const productIds = [...new Set(details.map((d) => d.produkKantinId))];
+    for (const pid of productIds) {
+      await sequelize.query(
+        'SELECT id FROM produk_kantin WHERE id = :id FOR UPDATE',
+        { replacements: { id: pid }, transaction: t }
+      );
+    }
+    // Kembalikan stok
+    for (const d of details) {
+      await sequelize.query(
+        'UPDATE produk_kantin SET stok = stok + :qty WHERE id = :id',
+        { replacements: { qty: d.jumlah, id: d.produkKantinId }, transaction: t }
+      );
+    }
+    await sequelize.query(
+      "UPDATE pesanan SET status = 'DIBATALKAN' WHERE id = :id",
+      { replacements: { id }, transaction: t }
+    );
+
+    await t.commit();
+    res.json({ success: true, data: { id, status: 'DIBATALKAN' } });
+  } catch (err) {
+    await t.rollback();
     res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -91,6 +172,10 @@ exports.updateStatus = async (req, res) => {
     if (!data) return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan' });
     // Status pesanan diubah kasir/admin (route sudah membatasi ke ADMIN/KASIR)
     if (req.user.role === 'CUSTOMER') return deny(res);
+    // DIBATALKAN hanya lewat /cancel (agar stok selalu kembali)
+    if (req.body.status === 'DIBATALKAN') {
+      return res.status(400).json({ success: false, message: 'Untuk membatalkan, gunakan PATCH /api/pesanan/:id/cancel (stok dikembalikan)' });
+    }
     await data.update({ status: req.body.status });
     res.json({ success: true, data });
   } catch (err) {
