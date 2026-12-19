@@ -2,8 +2,11 @@ require('dotenv').config();
 
 const app = require('./app');
 const sequelize = require('./config/database');
+const authRoutes = require('./routes/auth');
 
 const PORT = process.env.PORT || 3000;
+
+app.use('/api/auth', authRoutes);
 
 sequelize
   .sync({ alter: false })
