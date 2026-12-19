@@ -1,6 +1,18 @@
 const express = require("express");
 const cors = require("cors");
 
+const authRoutes = require("./routes/auth");
+const adminRoutes = require("./routes/admin");
+const kolamRoutes = require("./routes/kolam");
+const profileRoutes = require("./routes/profile");
+const bookingRoutes = require("./routes/booking");
+const kategoriRoutes = require("./routes/kategori");
+const produkRoutes = require("./routes/produk");
+const keranjangRoutes = require("./routes/keranjang");
+const pesananRoutes = require("./routes/pesanan");
+const transaksiRoutes = require("./routes/transaksi");
+const hasilPancingRoutes = require("./routes/hasil_pancing");
+
 const app = express();
 
 // Middleware global
@@ -16,6 +28,19 @@ app.get("/api/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/kolam", kolamRoutes);
+app.use("/api/profile", profileRoutes);
+app.use("/api/bookings", bookingRoutes);
+app.use("/api/kategori", kategoriRoutes);
+app.use("/api/produk", produkRoutes);
+app.use("/api/keranjang", keranjangRoutes);
+app.use("/api/pesanan", pesananRoutes);
+app.use("/api/transaksi", transaksiRoutes);
+app.use("/api/hasil-pancing", hasilPancingRoutes);
 
 // Handler untuk route yang tidak ditemukan
 app.use((req, res) => {

@@ -1,5 +1,6 @@
 const express = require('express');
 const authenticate = require('../middleware/auth');
+const authorize = require('../middleware/role');
 const hasilPancingController = require('../controllers/hasilPancingController');
 
 const router = express.Router();
