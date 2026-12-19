@@ -3,9 +3,7 @@ const ProdukKantin = require('../models/produk_kantin');
 
 exports.getAll = async (req, res) => {
   try {
-    const data = await KeranjangBelanja.findAll({
-      include: [{ model: ProdukKantin }]
-    });
+    const data = await KeranjangBelanja.findAll();
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
