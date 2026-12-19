@@ -10,6 +10,7 @@ const bookingRoutes = require('./routes/booking');
 const kategoriRoutes = require('./routes/kategori');
 const produkRoutes = require('./routes/produk');
 const keranjangRoutes = require('./routes/keranjang');
+const pesananRoutes = require('./routes/pesanan');
 
 const PORT = process.env.PORT || 3000;
 
@@ -21,6 +22,7 @@ app.use('/api/bookings', bookingRoutes);
 app.use('/api/kategori', kategoriRoutes);
 app.use('/api/produk', produkRoutes);
 app.use('/api/keranjang', keranjangRoutes);
+app.use('/api/pesanan', pesananRoutes);
 
 sequelize
   .sync({ alter: false })
