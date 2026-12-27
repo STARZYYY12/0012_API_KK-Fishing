@@ -1,0 +1,190 @@
+# Struktur Database KK Fishing
+
+Database: `KK_Fishing` — dibuat otomatis oleh `scripts/describe-db.js` (setara `\d` di psql).
+
+## users
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('users_id_seq'::regclass) |
+| kode | varchar | ya | - |
+| name | varchar | TIDAK | - |
+| email | varchar | TIDAK | - |
+| password_hash | varchar | TIDAK | - |
+| role | enum_users_role | ya | 'CUSTOMER'::enum_users_role |
+| is_active | boolean | ya | true |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+
+Constraint: `users_email_key` (UNIQUE (email)); `users_kode_key` (UNIQUE (kode)); `users_pkey` (PRIMARY KEY (id))
+
+Index: `users_email_key`, `users_kode_key`, `users_pkey`
+
+## refresh_tokens
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('refresh_tokens_id_seq'::regclass) |
+| token | varchar | TIDAK | - |
+| user_id | integer | TIDAK | - |
+| expires_at | timestamptz | TIDAK | - |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+
+Constraint: `refresh_tokens_pkey` (PRIMARY KEY (id)); `refresh_tokens_token_key` (UNIQUE (token))
+
+Index: `refresh_tokens_pkey`, `refresh_tokens_token_key`
+
+## kolam
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('kolam_id_seq'::regclass) |
+| kode | varchar | ya | - |
+| nama | varchar | TIDAK | - |
+| jenis_ikan | varchar | ya | - |
+| kapasitas | integer | ya | 0 |
+| status | enum_kolam_status | ya | 'TERSEDIA'::enum_kolam_status |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+| harga | numeric | TIDAK | 0 |
+
+Constraint: `kolam_kode_key` (UNIQUE (kode)); `kolam_pkey` (PRIMARY KEY (id))
+
+Index: `kolam_kode_key`, `kolam_pkey`
+
+## bookings
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('bookings_id_seq'::regclass) |
+| kode | varchar | ya | - |
+| user_id | integer | TIDAK | - |
+| kolam_id | integer | TIDAK | - |
+| tanggal | date | TIDAK | - |
+| jam_mulai | time | ya | - |
+| jam_selesai | time | ya | - |
+| status | enum_bookings_status | ya | 'PENDING'::enum_bookings_status |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+| total_harga | numeric | TIDAK | 0 |
+
+Constraint: `bookings_kode_key` (UNIQUE (kode)); `bookings_pkey` (PRIMARY KEY (id))
+
+Index: `bookings_kode_key`, `bookings_pkey`
+
+## kategori
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('kategori_id_seq'::regclass) |
+| kode | varchar | ya | - |
+| nama | varchar | TIDAK | - |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+
+Constraint: `kategori_kode_key` (UNIQUE (kode)); `kategori_pkey` (PRIMARY KEY (id))
+
+Index: `kategori_kode_key`, `kategori_pkey`
+
+## produk_kantin
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('produk_kantin_id_seq'::regclass) |
+| kode | varchar | ya | - |
+| nama | varchar | TIDAK | - |
+| kategori_id | integer | TIDAK | - |
+| harga | numeric | TIDAK | - |
+| stok | integer | ya | 0 |
+| foto_url | varchar | ya | - |
+| is_aktif | boolean | ya | true |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+
+Constraint: `produk_kantin_kode_key` (UNIQUE (kode)); `produk_kantin_pkey` (PRIMARY KEY (id))
+
+Index: `produk_kantin_kode_key`, `produk_kantin_pkey`
+
+## keranjang_belanja
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('keranjang_belanja_id_seq'::regclass) |
+| user_id | integer | TIDAK | - |
+| produk_kantin_id | integer | TIDAK | - |
+| jumlah | integer | TIDAK | 1 |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+
+Constraint: `keranjang_belanja_pkey` (PRIMARY KEY (id))
+
+Index: `keranjang_belanja_pkey`
+
+## pesanan
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('pesanan_id_seq'::regclass) |
+| kode | varchar | ya | - |
+| booking_id | integer | TIDAK | - |
+| kolam_id | integer | TIDAK | - |
+| user_id | integer | TIDAK | - |
+| status | enum_pesanan_status | ya | 'PENDING'::enum_pesanan_status |
+| total_harga | numeric | ya | 0 |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+
+Constraint: `pesanan_kode_key` (UNIQUE (kode)); `pesanan_pkey` (PRIMARY KEY (id))
+
+Index: `pesanan_kode_key`, `pesanan_pkey`
+
+## detail_pesanan
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('detail_pesanan_id_seq'::regclass) |
+| pesanan_id | integer | TIDAK | - |
+| produk_kantin_id | integer | TIDAK | - |
+| jumlah | integer | TIDAK | - |
+| harga_satuan | numeric | TIDAK | - |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+
+Constraint: `detail_pesanan_pkey` (PRIMARY KEY (id))
+
+Index: `detail_pesanan_pkey`
+
+## transaksi
+
+| kolom | tipe | null | default |
+|---|---|---|---|
+| id | integer | TIDAK | nextval('transaksi_id_seq'::regclass) |
+| kode | varchar | ya | - |
+| pesanan_id | integer | ya | - |
+| metode_bayar | enum_transaksi_metode_bayar | TIDAK | - |
+| status | enum_transaksi_status | TIDAK | 'BELUM_LUNAS'::enum_transaksi_status |
+| total_bayar | numeric | TIDAK | - |
+| created_at | timestamptz | TIDAK | - |
+| updated_at | timestamptz | TIDAK | - |
+| booking_id | integer | ya | - |
+| admin_id | integer | TIDAK | - |
+| bukti_bayar | varchar | ya | - |
+| dibayar_pada | timestamptz | ya | - |
+
+Constraint: `chk_transaksi_target` (CHECK (((pesanan_id IS NOT NULL) <> (booking_id IS NOT NULL)))); `fk_transaksi_admin` (FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE RESTRICT); `fk_transaksi_booking` (FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE RESTRICT); `transaksi_kode_key` (UNIQUE (kode)); `transaksi_pkey` (PRIMARY KEY (id))
+
+Index: `transaksi_kode_key`, `transaksi_pkey`, `ux_transaksi_booking`, `ux_transaksi_kode`, `ux_transaksi_pesanan`
+
+Index parsial: `ux_transaksi_booking` → USING btree (booking_id) WHERE (booking_id IS NOT NULL); `ux_transaksi_pesanan` → USING btree (pesanan_id) WHERE (pesanan_id IS NOT NULL)
+
+## Enum
+
+| tipe | nilai |
+|---|---|
+| enum_bookings_status | PENDING, DISETUJUI, BERLANGSUNG, SELESAI, DIBATALKAN |
+| enum_kolam_status | TERSEDIA, PENGGUNAAN, TERPAKAI |
+| enum_pesanan_status | PENDING, DITERIMA, DIPROSES, SIAP_DIANTAR, SELESAI, DIBATALKAN |
+| enum_transaksi_metode_bayar | TUNAI, TRANSFER |
+| enum_transaksi_status | LUNAS, BELUM_LUNAS |
+| enum_users_role | CUSTOMER, ADMIN, KASIR |

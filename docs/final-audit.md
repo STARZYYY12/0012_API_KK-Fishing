@@ -1,4 +1,4 @@
-# Final Audit Status - Hari 17 (diperbarui Hari 19: Fase 1)
+# Final Audit Status - Hari 17 (diperbarui Hari 19: Fase 1, Hari 20: Fase 2)
 
 ## Backend
 
@@ -35,8 +35,26 @@
 - Enum `pesanan.status`: `DIBATALKEN` → `DIBATALKAN` (migration + model); `PATCH /:id/status` ditolak untuk DIBATALKAN (pakai `/cancel`).
 - Tes otorisasi & stok memakai DB `kk_fishing_test`.
 
+## Fase 2 (Hari 20) — transaksi admin
+
+| # | Requirement | Status | Bukti |
+|---|---|---|---|
+| 1 | Skema transaksi: pesanan **atau** booking (tepat salah satu) | ✅ | `chk_transaksi_target` (migration `20261228_fase2b`) + tes DB |
+| 2 | `kolam.harga` + `booking.total_harga` = harga x durasi | ✅ | migration `20261228_fase2a`, `utils/bookingTotal.js`, tes "total = 50000 x 2 jam" |
+| 3 | Metode bayar TUNAI / TRANSFER | ✅ | enum `enum_transaksi_metode_bayar`; metode lama ditolak 400 |
+| 4 | Total dihitung server, klien tidak boleh kirim total | ✅ | tes "klien mengirim totalBayar -> 400" |
+| 5 | Satu pesanan/booking hanya satu transaksi | ✅ | `ux_transaksi_pesanan`, `ux_transaksi_booking` + tes |
+| 6 | Status BELUM_LUNAS / LUNAS + `dibayar_pada` saat LUNAS | ✅ | `PATCH /api/transaksi/:id/status` + tes |
+| 7 | Admin catat/lihat/filter (status, metode, tanggal) | ✅ | `GET /api/transaksi?...` + tes filter |
+| 8 | Bukti bayar opsional (JPEG/PNG maks 2 MB, penyimpanan lokal) | ✅ | `POST/GET /api/transaksi/:id/bukti`, folder `uploads/transaksi/` |
+| 9 | Hanya ADMIN; KASIR & CUSTOMER 403 | ✅ | authorize('ADMIN') + tes role |
+| 10 | Operasi multi-tabel dalam transaksi DB | ✅ | `sequelize.transaction()` + `FOR UPDATE` di create/tandai lunas |
+| 11 | Tes | ✅ | `npm test` → 55 tes lulus (4 suite) |
+
+Catatan jujur: layar transaksi di Android **belum** dikerjakan (menyusul terpisah setelah backend lolos tes), dan build Android tidak bisa dijalankan di environment backend ini (tidak ada JDK/Android SDK).
+
 ## Status Final
 
-- Backend: Fase 1 selesai (Hari 19)
-- Android: Fase 1 bagian hasil-pancing dihapus + Pesanan view-only; build & UI approve booking = poin 7-8 (setelah backend)
+- Backend: Fase 1 selesai (Hari 19), Fase 2 selesai (Hari 20) — 55 tes lulus
+- Android: Fase 1 bagian hasil-pancing dihapus + Pesanan view-only; layar transaksi Fase 2 menyusul
 - Perlu final testing di emulator sebelum submission
