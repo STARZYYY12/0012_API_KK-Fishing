@@ -11,6 +11,7 @@ const produkRoutes = require("./routes/produk");
 const keranjangRoutes = require("./routes/keranjang");
 const pesananRoutes = require("./routes/pesanan");
 const transaksiRoutes = require("./routes/transaksi");
+const userRoutes = require("./routes/users");
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use("/api/produk", produkRoutes);
 app.use("/api/keranjang", keranjangRoutes);
 app.use("/api/pesanan", pesananRoutes);
 app.use("/api/transaksi", transaksiRoutes);
+app.use("/api/users", userRoutes);
 
 // Handler untuk route yang tidak ditemukan
 app.use((req, res) => {

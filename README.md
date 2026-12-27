@@ -64,6 +64,12 @@ Server berjalan di `http://localhost:3000`.
 | PATCH | `/api/transaksi/:id/status` | Tandai `LUNAS` / `BELUM_LUNAS` (isi `dibayar_pada`) | Bearer ADMIN |
 | POST | `/api/transaksi/:id/bukti` | Upload bukti bayar (JPEG/PNG maks 2 MB, hanya TRANSFER) | Bearer ADMIN |
 | GET | `/api/transaksi/:id/bukti` | Lihat file bukti bayar | Bearer ADMIN |
+| GET | `/api/users` | Daftar akun staf (filter `role`, `cari`, `aktif`) | Bearer ADMIN |
+| GET | `/api/users/:id` | Detail akun staf | Bearer ADMIN |
+| POST | `/api/users` | Buat akun staf (ADMIN/KASIR) | Bearer ADMIN |
+| PUT | `/api/users/:id` | Ubah akun staf (nama/email/role/password) | Bearer ADMIN |
+| PATCH | `/api/users/:id/nonaktifkan` | Nonaktifkan akun (login ditolak) | Bearer ADMIN |
+| PATCH | `/api/users/:id/aktifkan` | Aktifkan kembali akun | Bearer ADMIN |
 
 > Transaksi hanya untuk **ADMIN** (KASIR & CUSTOMER 403). Tidak ada endpoint ubah nominal atau hapus transaksi.
 
@@ -90,6 +96,8 @@ Server berjalan di `http://localhost:3000`.
 | 14 | Testing + README + final audit | ✅ |
 | 19 | Fase 1: hak akses per role, stok atomik, hapus hasil pancing | ✅ |
 | 20 | Fase 2: transaksi admin (skema baru, endpoint, 55 tes) | ✅ |
+| 21 | Koreksi RBAC: status booking hanya ADMIN, batal pesanan hanya KASIR, status transaksi tidak mundur, pengaman DB tes | ✅ |
+| 22 | CRUDS akun staf (ADMIN/KASIR) + kode otomatis + tes (82 tes) | ✅ |
 
 ## Catatan
 
@@ -103,3 +111,5 @@ Server berjalan di `http://localhost:3000`.
 - Transaksi (Fase 2): tepat salah satu `pesanan_id` / `booking_id` (CHECK `chk_transaksi_target`), satu pesanan/booking hanya boleh satu transaksi (unique index parsial), `metode_bayar` TUNAI/TRANSFER, `status` BELUM_LUNAS/LUNAS, `total_bayar` dari server, `dibayar_pada` diisi saat LUNAS (dasar laporan pendapatan), `bukti_bayar` path file lokal di `uploads/transaksi/` (opsional, hanya TRANSFER).
 - `transaksi.kode` (TRX001, dst) diisi otomatis oleh API setelah insert; kolomnya nullable karena mengikuti `id`.
 - Tidak ada uploads/ .env atau backups/ di repo — semuanya di `.gitignore`.
+- Akun staf (Fase 2 tahap lanjut): `GET/POST/PUT /api/users`, `PATCH /api/users/:id/nonaktifkan|aktifkan` — ADMIN saja. Hanya role ADMIN/KASIR yang dikelola; customer mendaftar sendiri lewat `/api/auth/register`. Akun nonaktif ditolak login (403). Admin tidak bisa menonaktifkan/mengubah role akunnya sendiri.
+- Refresh token memakai `jti` acak supaya dua login pada detik yang sama tidak bentrok di unique constraint.
