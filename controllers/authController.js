@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { validationResult } = require('express-validator');
@@ -13,7 +14,9 @@ const generateAccessToken = (user) =>
   jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 
 const generateRefreshToken = (userId) => {
-  const token = jwt.sign({ id: userId }, REFRESH_SECRET, { expiresIn: '7d' });
+  // jti unik: dua login pada detik yang sama tidak menghasilkan token identik
+  // (kolom refresh_tokens.token unik, tanpa jti akan kena unique violation -> 500).
+  const token = jwt.sign({ id: userId, jti: crypto.randomUUID() }, REFRESH_SECRET, { expiresIn: '7d' });
   return token;
 };
 
