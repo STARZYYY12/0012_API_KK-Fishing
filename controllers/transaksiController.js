@@ -1,13 +1,52 @@
+const path = require('path');
+const fs = require('fs');
+const { Op } = require('sequelize');
+const sequelize = require('../config/database');
 const Transaksi = require('../models/transaksi');
+const Pesanan = require('../models/pesanan');
+const Booking = require('../models/booking');
+const { hapusFileBukti, UPLOAD_DIR } = require('../middleware/upload');
+
+const METODE = ['TUNAI', 'TRANSFER'];
+const STATUS = ['BELUM_LUNAS', 'LUNAS'];
+const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
-const adminOnly = (req, res) => req.user.role === 'ADMIN';
+const isAdmin = (req) => req.user && req.user.role === 'ADMIN';
+const kodeTransaksi = (id) => 'TRX' + String(id).padStart(3, '0');
 
-// Keputusan proyek: transaksi hanya untuk Admin (customer & kasir tidak diizinkan).
+// Batas hari untuk filter dibayar_pada (zona waktu aplikasi: Asia/Jakarta = +07:00).
+const awalHari = (tgl) => new Date(`${tgl}T00:00:00+07:00`);
+const akhirHari = (tgl) => new Date(`${tgl}T23:59:59.999+07:00`);
+
+// GET /api/transaksi?status=&metodeBayar=&dari=&sampai=&pesananId=&bookingId=
+// Hanya ADMIN (KASIR & CUSTOMER 403).
 exports.getAll = async (req, res) => {
   try {
-    if (!adminOnly(req, res)) return deny(res);
-    const data = await Transaksi.findAll();
+    if (!isAdmin(req)) return deny(res);
+    const where = {};
+    const { status, metodeBayar, dari, sampai, pesananId, bookingId } = req.query;
+
+    if (status !== undefined) {
+      if (!STATUS.includes(status)) return res.status(400).json({ success: false, message: 'status harus BELUM_LUNAS atau LUNAS' });
+      where.status = status;
+    }
+    if (metodeBayar !== undefined) {
+      if (!METODE.includes(metodeBayar)) return res.status(400).json({ success: false, message: 'metodeBayar harus TUNAI atau TRANSFER' });
+      where.metodeBayar = metodeBayar;
+    }
+    if (pesananId !== undefined) where.pesananId = Number(pesananId);
+    if (bookingId !== undefined) where.bookingId = Number(bookingId);
+    if (dari !== undefined || sampai !== undefined) {
+      if ((dari && !POLA_TANGGAL.test(dari)) || (sampai && !POLA_TANGGAL.test(sampai))) {
+        return res.status(400).json({ success: false, message: 'Format tanggal filter harus YYYY-MM-DD' });
+      }
+      where.dibayarPada = {};
+      if (dari) where.dibayarPada[Op.gte] = awalHari(dari);
+      if (sampai) where.dibayarPada[Op.lte] = akhirHari(sampai);
+    }
+
+    const data = await Transaksi.findAll({ where, order: [['id', 'DESC']] });
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -16,7 +55,7 @@ exports.getAll = async (req, res) => {
 
 exports.getById = async (req, res) => {
   try {
-    if (!adminOnly(req, res)) return deny(res);
+    if (!isAdmin(req)) return deny(res);
     const data = await Transaksi.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
     res.json({ success: true, data });
@@ -25,34 +64,176 @@ exports.getById = async (req, res) => {
   }
 };
 
+// POST /api/transaksi  { pesananId? , bookingId? , metodeBayar }
+// Total TIDAK diterima dari klien: dihitung server dari pesanan/booking terkait.
 exports.create = async (req, res) => {
+  const t = await sequelize.transaction();
+  let selesai = false;
   try {
-    const { pesananId, metodeBayar, status, totalBayar, tanggalBayar } = req.body;
-    const data = await Transaksi.create({ pesananId, metodeBayar, status, totalBayar, tanggalBayar });
-    res.status(201).json({ success: true, data });
+    if (!isAdmin(req)) {
+      await t.rollback();
+      selesai = true;
+      return deny(res);
+    }
+
+    const { pesananId, bookingId, metodeBayar } = req.body;
+    if (req.body.totalBayar !== undefined || req.body.total_bayar !== undefined || req.body.total !== undefined) {
+      await t.rollback();
+      selesai = true;
+      return res.status(400).json({ success: false, message: 'totalBayar tidak boleh dikirim klien; total dihitung server' });
+    }
+    if (!METODE.includes(metodeBayar)) {
+      await t.rollback();
+      selesai = true;
+      return res.status(400).json({ success: false, message: 'metodeBayar harus TUNAI atau TRANSFER' });
+    }
+
+    const adaPesanan = pesananId !== undefined && pesananId !== null && pesananId !== '';
+    const adaBooking = bookingId !== undefined && bookingId !== null && bookingId !== '';
+    if (adaPesanan === adaBooking) {
+      await t.rollback();
+      selesai = true;
+      return res.status(400).json({ success: false, message: 'Isi tepat salah satu: pesananId atau bookingId' });
+    }
+
+    let totalBayar;
+    if (adaPesanan) {
+      await sequelize.query('SELECT id FROM pesanan WHERE id = :id FOR UPDATE', {
+        replacements: { id: Number(pesananId) }, transaction: t,
+      });
+      const pesanan = await Pesanan.findByPk(pesananId, { transaction: t });
+      if (!pesanan) {
+        await t.rollback(); selesai = true;
+        return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan' });
+      }
+      if (pesanan.status === 'DIBATALKAN') {
+        await t.rollback(); selesai = true;
+        return res.status(400).json({ success: false, message: 'Pesanan sudah dibatalkan' });
+      }
+      const sudahAda = await Transaksi.findOne({ where: { pesananId: pesanan.id }, transaction: t });
+      if (sudahAda) {
+        await t.rollback(); selesai = true;
+        return res.status(400).json({ success: false, message: 'Pesanan ini sudah punya transaksi' });
+      }
+      totalBayar = pesanan.totalHarga;
+    } else {
+      await sequelize.query('SELECT id FROM bookings WHERE id = :id FOR UPDATE', {
+        replacements: { id: Number(bookingId) }, transaction: t,
+      });
+      const booking = await Booking.findByPk(bookingId, { transaction: t });
+      if (!booking) {
+        await t.rollback(); selesai = true;
+        return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
+      }
+      if (booking.status === 'DIBATALKAN') {
+        await t.rollback(); selesai = true;
+        return res.status(400).json({ success: false, message: 'Booking sudah dibatalkan' });
+      }
+      if (Number(booking.totalHarga) <= 0) {
+        await t.rollback(); selesai = true;
+        return res.status(400).json({ success: false, message: 'Booking belum punya total harga (tarif kolam belum diset)' });
+      }
+      const sudahAda = await Transaksi.findOne({ where: { bookingId: booking.id }, transaction: t });
+      if (sudahAda) {
+        await t.rollback(); selesai = true;
+        return res.status(400).json({ success: false, message: 'Booking ini sudah punya transaksi' });
+      }
+      totalBayar = booking.totalHarga;
+    }
+
+    const transaksi = await Transaksi.create({
+      pesananId: adaPesanan ? Number(pesananId) : null,
+      bookingId: adaBooking ? Number(bookingId) : null,
+      metodeBayar,
+      status: 'BELUM_LUNAS',
+      totalBayar,
+      adminId: req.user.id,
+    }, { transaction: t });
+
+    // Kode mengikuti id (TRX001, TRX002, ...) sehingga tidak perlu hitung manual/race.
+    transaksi.kode = kodeTransaksi(transaksi.id);
+    await transaksi.save({ transaction: t });
+
+    await t.commit();
+    selesai = true;
+    return res.status(201).json({ success: true, data: transaksi });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    if (!selesai) await t.rollback().catch(() => {});
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      return res.status(400).json({ success: false, message: 'Pesanan/booking ini sudah punya transaksi' });
+    }
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
 
-exports.update = async (req, res) => {
+// PATCH /api/transaksi/:id/status  { status: 'LUNAS' | 'BELUM_LUNAS' }
+// dibayar_pada diisi otomatis saat LUNAS dan dikosongkan lagi bila lunasnya dibatalkan.
+exports.updateStatus = async (req, res) => {
+  const t = await sequelize.transaction();
   try {
-    const data = await Transaksi.findByPk(req.params.id);
-    if (!data) return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
-    await data.update(req.body);
-    res.json({ success: true, data });
+    if (!isAdmin(req)) {
+      await t.rollback();
+      return deny(res);
+    }
+    const { status } = req.body;
+    if (!STATUS.includes(status)) {
+      await t.rollback();
+      return res.status(400).json({ success: false, message: 'status harus BELUM_LUNAS atau LUNAS' });
+    }
+    const data = await Transaksi.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!data) {
+      await t.rollback();
+      return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
+    }
+    await data.update({ status, dibayarPada: status === 'LUNAS' ? new Date() : null }, { transaction: t });
+    await t.commit();
+    return res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    await t.rollback().catch(() => {});
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
 
-exports.delete = async (req, res) => {
+// POST /api/transaksi/:id/bukti  (multipart, field "bukti", JPEG/PNG maks 2 MB)
+// Opsional, hanya untuk transaksi TRANSFER, hanya admin.
+exports.uploadBukti = async (req, res) => {
   try {
+    if (!isAdmin(req)) {
+      if (req.file) hapusFileBukti(req.file.path);
+      return deny(res);
+    }
+    if (!req.file) return res.status(400).json({ success: false, message: 'File bukti wajib diunggah (field "bukti")' });
+
     const data = await Transaksi.findByPk(req.params.id);
-    if (!data) return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
-    await data.destroy();
-    res.json({ success: true, message: 'Transaksi dihapus' });
+    if (!data) {
+      hapusFileBukti(req.file.path);
+      return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
+    }
+    if (data.metodeBayar !== 'TRANSFER') {
+      hapusFileBukti(req.file.path);
+      return res.status(400).json({ success: false, message: 'Bukti bayar hanya untuk transaksi TRANSFER' });
+    }
+    if (data.buktiBayar) hapusFileBukti(data.buktiBayar);
+
+    const relatif = path.posix.join('uploads', 'transaksi', req.file.filename);
+    await data.update({ buktiBayar: relatif });
+    return res.status(201).json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    if (req.file) hapusFileBukti(req.file.path);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// GET /api/transaksi/:id/bukti — admin lihat file bukti (tidak dibuka sebagai static publik).
+exports.getBukti = async (req, res) => {
+  try {
+    if (!isAdmin(req)) return deny(res);
+    const data = await Transaksi.findByPk(req.params.id);
+    if (!data || !data.buktiBayar) return res.status(404).json({ success: false, message: 'Bukti bayar tidak ada' });
+    const file = path.join(UPLOAD_DIR, path.basename(data.buktiBayar));
+    if (!fs.existsSync(file)) return res.status(404).json({ success: false, message: 'File bukti tidak ditemukan di penyimpanan' });
+    return res.sendFile(file);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
