@@ -129,9 +129,9 @@ exports.cancel = async (req, res) => {
     }
     const pesananStatus = rows[0].status;
 
-    if (req.user.role === 'CUSTOMER') {
+    if (req.user.role !== 'KASIR') {
       await t.rollback();
-      return deny(res); // customer tidak boleh batalkan pesanan
+      return deny(res); // hanya kasir yang membatalkan pesanan
     }
     if (!['PENDING', 'DITERIMA'].includes(pesananStatus)) {
       await t.rollback();

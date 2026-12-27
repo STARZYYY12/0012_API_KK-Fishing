@@ -12,6 +12,8 @@ const Kategori = require('../models/kategori');
 const ProdukKantin = require('../models/produk_kantin');
 const Booking = require('../models/booking');
 const KeranjangBelanja = require('../models/keranjang_belanja');
+const Pesanan = require('../models/pesanan');
+const { pastikanDbTest } = require('./helpers/guards');
 
 const PW = 'Pass12345!';
 const DAY = '2026-12-20';
@@ -38,6 +40,7 @@ async function mkKeranjang(userId, produkId, jumlah) {
 }
 
 beforeAll(async () => {
+  pastikanDbTest(sequelize);
   await sequelize.sync({ force: true }); // skema bersih dari model (termasuk enum DIBATALKAN)
   const hash = await bcrypt.hash(PW, 10);
   admin = await User.create({ kode: 'ADM0001', name: 'Admin Test', email: 'admin@test.local', password_hash: hash, role: 'ADMIN' });
@@ -151,6 +154,58 @@ describe('Tulis kolam: admin only', () => {
     const res = await request(app).post('/api/kolam').set(auth(tok.admin)).send({ kode: 'KA1', nama: 'Admin Kolam' });
     expect(res.status).toBe(201);
     await Kolam.destroy({ where: { kode: 'KA1' } });
+  });
+});
+
+describe('Ubah status booking: hanya ADMIN', () => {
+  it('kasir ubah status booking -> 403 (status tidak berubah)', async () => {
+    const b = await mkBooking(customer.id, 'PENDING');
+    const res = await request(app).patch(`/api/bookings/${b.id}/status`).set(auth(tok.kasir)).send({ status: 'DISETUJUI' });
+    expect(res.status).toBe(403);
+    const cek = await Booking.findByPk(b.id);
+    expect(cek.status).toBe('PENDING');
+  });
+  it('admin setujui booking PENDING -> 200 DISETUJUI', async () => {
+    const b = await mkBooking(customer.id, 'PENDING');
+    const res = await request(app).patch(`/api/bookings/${b.id}/status`).set(auth(tok.admin)).send({ status: 'DISETUJUI' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('DISETUJUI');
+  });
+  it('customer ubah status booking -> 403', async () => {
+    const b = await mkBooking(customer.id, 'PENDING');
+    const res = await request(app).patch(`/api/bookings/${b.id}/status`).set(auth(tok.customer)).send({ status: 'DISETUJUI' });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('Batalkan pesanan: hanya KASIR', () => {
+  it('admin batalkan pesanan -> 403, status & stok tidak berubah', async () => {
+    const b = await mkBooking(customer.id, 'DISETUJUI');
+    const k = await mkKeranjang(customer.id, produk.id, 2);
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    expect(create.status).toBe(201);
+    const sebelum = await stok(produk.id);
+    const res = await request(app).patch(`/api/pesanan/${create.body.data.id}/cancel`).set(auth(tok.admin));
+    expect(res.status).toBe(403);
+    expect(await stok(produk.id)).toBe(sebelum);
+    const cek = await Pesanan.findByPk(create.body.data.id);
+    expect(cek.status).toBe('PENDING');
+  });
+  it('customer batalkan pesanan -> 403', async () => {
+    const b = await mkBooking(customer.id, 'DISETUJUI');
+    const k = await mkKeranjang(customer.id, produk.id, 1);
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    expect(create.status).toBe(201);
+    const res = await request(app).patch(`/api/pesanan/${create.body.data.id}/cancel`).set(auth(tok.customer));
+    expect(res.status).toBe(403);
+  });
+  it('kasir batalkan pesanan PENDING -> 200', async () => {
+    const b = await mkBooking(customer.id, 'DISETUJUI');
+    const k = await mkKeranjang(customer.id, produk.id, 1);
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    expect(create.status).toBe(201);
+    const res = await request(app).patch(`/api/pesanan/${create.body.data.id}/cancel`).set(auth(tok.kasir));
+    expect(res.status).toBe(200);
   });
 });
 

@@ -12,8 +12,8 @@ router.get('/:id', authenticate, bookingController.getById);
 // Buat booking: customer (identitas dari token).
 router.post('/', authenticate, bookingController.create);
 
-// Ubah status booking: admin/kasir.
-router.patch('/:id/status', authenticate, authorize('ADMIN', 'KASIR'), bookingController.updateStatus);
+// Ubah status booking: ADMIN saja (kasir tidak mengelola booking).
+router.patch('/:id/status', authenticate, authorize('ADMIN'), bookingController.updateStatus);
 
 // Batal booking: customer(miliknya) atau admin — di controller.
 router.patch('/:id/cancel', authenticate, authorize('ADMIN', 'CUSTOMER'), bookingController.cancel);

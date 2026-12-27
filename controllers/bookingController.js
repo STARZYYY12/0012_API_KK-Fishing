@@ -72,8 +72,8 @@ exports.updateStatus = async (req, res) => {
   try {
     const data = await Booking.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
-    // Status booking diubah admin/kasir (route membatasi)
-    if (req.user.role === 'CUSTOMER') return deny(res);
+    // Status booking hanya diubah admin (route juga membatasi ke ADMIN).
+    if (req.user.role !== 'ADMIN') return deny(res);
     await data.update({ status: req.body.status });
     res.json({ success: true, data });
   } catch (err) {

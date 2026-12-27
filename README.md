@@ -46,7 +46,7 @@ Server berjalan di `http://localhost:3000`.
 | DELETE | `/api/kolam/:id` | Hapus kolam | Bearer ADMIN |
 | GET | `/api/bookings` | Daftar booking | Bearer |
 | POST | `/api/bookings` | Buat booking (`total_harga` dihitung server = tarif kolam x durasi) | Bearer |
-| PATCH | `/api/bookings/:id/status` | Update status booking | Bearer ADMIN/KASIR |
+| PATCH | `/api/bookings/:id/status` | Update status booking | Bearer ADMIN |
 | PATCH | `/api/bookings/:id/cancel` | Batalkan booking (role: customer=PENDING, admin=PENDING/DISETUJUI, kasir=403) | Bearer ADMIN/CUSTOMER |
 | GET | `/api/kategori` | Daftar kategori kantin | — |
 | POST | `/api/kategori` | Tambah kategori | Bearer ADMIN |
@@ -57,7 +57,7 @@ Server berjalan di `http://localhost:3000`.
 | GET | `/api/pesanan` | Daftar pesanan | Bearer |
 | POST | `/api/pesanan/from-cart` | Buat pesanan dari keranjang (stok terkurangi atomik) | Bearer |
 | PATCH | `/api/pesanan/:id/status` | Update status pesanan | Bearer ADMIN/KASIR |
-| PATCH | `/api/pesanan/:id/cancel` | Batalkan pesanan sebelum DIPROSES + kembalikan stok | Bearer ADMIN/KASIR |
+| PATCH | `/api/pesanan/:id/cancel` | Batalkan pesanan sebelum DIPROSES + kembalikan stok | Bearer KASIR |
 | GET | `/api/transaksi` | Daftar transaksi + filter `status`, `metodeBayar`, `dari`, `sampai` | Bearer ADMIN |
 | GET | `/api/transaksi/:id` | Detail transaksi | Bearer ADMIN |
 | POST | `/api/transaksi` | Catat transaksi untuk **pesanan ATAU booking** (total dihitung server) | Bearer ADMIN |
