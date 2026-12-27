@@ -9,6 +9,8 @@ const Booking = sequelize.define('Booking', {
   tanggal: { type: DataTypes.DATEONLY, allowNull: false },
   jamMulai: { type: DataTypes.TIME },
   jamSelesai: { type: DataTypes.TIME },
+  // Snapshot total sewa: tarif kolam x durasi, dihitung server saat booking dibuat.
+  totalHarga: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
   status: {
     type: DataTypes.ENUM('PENDING', 'DISETUJUI', 'BERLANGSUNG', 'SELESAI', 'DIBATALKAN'),
     defaultValue: 'PENDING',

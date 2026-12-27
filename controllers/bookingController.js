@@ -1,4 +1,8 @@
 const Booking = require('../models/booking');
+const Kolam = require('../models/kolam');
+const { parseJam, hitungTotalSewa } = require('../utils/bookingTotal');
+
+const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
 
@@ -27,6 +31,28 @@ exports.getById = async (req, res) => {
 exports.create = async (req, res) => {
   try {
     const { kolamId, tanggal, jamMulai, jamSelesai } = req.body;
+    if (!kolamId || !tanggal || !jamMulai || !jamSelesai) {
+      return res.status(400).json({ success: false, message: 'kolamId, tanggal, jamMulai, jamSelesai wajib diisi' });
+    }
+    if (!POLA_TANGGAL.test(String(tanggal))) {
+      return res.status(400).json({ success: false, message: 'Format tanggal harus YYYY-MM-DD' });
+    }
+    if (parseJam(jamMulai) === null || parseJam(jamSelesai) === null) {
+      return res.status(400).json({ success: false, message: 'Format jam harus HH:MM atau HH:MM:SS' });
+    }
+
+    const kolam = await Kolam.findByPk(kolamId);
+    if (!kolam) return res.status(404).json({ success: false, message: 'Kolam tidak ditemukan' });
+    if (Number(kolam.harga) <= 0) {
+      return res.status(400).json({ success: false, message: 'Tarif kolam belum diset admin (kolam.harga)' });
+    }
+
+    // Total dihitung SERVER dari tarif kolam x durasi; klien tidak boleh mengirim total.
+    const totalHarga = hitungTotalSewa(kolam.harga, jamMulai, jamSelesai);
+    if (totalHarga === null) {
+      return res.status(400).json({ success: false, message: 'jamSelesai harus lebih besar dari jamMulai' });
+    }
+
     // Identitas dari token, bukan body (REQ-RBAC-4)
     const data = await Booking.create({
       userId: req.user.id,
@@ -34,6 +60,7 @@ exports.create = async (req, res) => {
       tanggal,
       jamMulai,
       jamSelesai,
+      totalHarga,
     });
     res.status(201).json({ success: true, data });
   } catch (err) {

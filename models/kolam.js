@@ -7,6 +7,8 @@ const Kolam = sequelize.define('Kolam', {
   nama: { type: DataTypes.STRING(100), allowNull: false },
   jenisIkan: { type: DataTypes.STRING(50) },
   kapasitas: { type: DataTypes.INTEGER, defaultValue: 0 },
+  // Tarif sewa per jam (Fase 2): dipakai menghitung booking.total_harga.
+  harga: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
   status: { type: DataTypes.ENUM('TERSEDIA', 'PENGGUNAAN', 'TERPAKAI'), defaultValue: 'TERSEDIA' },
 }, {
   tableName: 'kolam',

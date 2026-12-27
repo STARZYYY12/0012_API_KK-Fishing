@@ -19,10 +19,21 @@ exports.getById = async (req, res) => {
   }
 };
 
+// Field yang boleh ditulis admin (menghindari atribut asing dari body).
+const FIELD_KOLAM = ['kode', 'nama', 'jenisIkan', 'kapasitas', 'harga', 'status'];
+const ambilField = (body) =>
+  FIELD_KOLAM.reduce((acc, f) => {
+    if (body[f] !== undefined) acc[f] = body[f];
+    return acc;
+  }, {});
+
 exports.create = async (req, res) => {
   try {
-    const { kode, nama, jenisIkan, kapasitas, status } = req.body;
-    const data = await Kolam.create({ kode, nama, jenisIkan, kapasitas, status });
+    const payload = ambilField(req.body);
+    if (payload.harga !== undefined && Number(payload.harga) < 0) {
+      return res.status(400).json({ success: false, message: 'harga tidak boleh negatif' });
+    }
+    const data = await Kolam.create(payload);
     res.status(201).json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -33,7 +44,11 @@ exports.update = async (req, res) => {
   try {
     const data = await Kolam.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Kolam tidak ditemukan' });
-    await data.update(req.body);
+    const payload = ambilField(req.body);
+    if (payload.harga !== undefined && Number(payload.harga) < 0) {
+      return res.status(400).json({ success: false, message: 'harga tidak boleh negatif' });
+    }
+    await data.update(payload);
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
