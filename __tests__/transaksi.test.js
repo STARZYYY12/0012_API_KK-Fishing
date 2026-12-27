@@ -7,6 +7,7 @@ const bcrypt = require('bcrypt');
 const app = require('../app');
 const sequelize = require('../config/database');
 const { applyMigrationsFase2 } = require('./helpers/migrateTestDb');
+const { pastikanDbTest } = require('./helpers/guards');
 
 const User = require('../models/user');
 const Kolam = require('../models/kolam');
@@ -31,6 +32,7 @@ async function login(email) {
 }
 
 beforeAll(async () => {
+  pastikanDbTest(sequelize);
   await sequelize.sync({ force: true }); // skema bersih dari model
   await applyMigrationsFase2(sequelize); // CHECK constraint + unique index (sama seperti dev)
 
@@ -174,6 +176,15 @@ describe('Transaksi: catat pembayaran pesanan', () => {
     expect(res.body.data.dibayarPada).not.toBeNull();
     const tersimpan = await Transaksi.findByPk(trx.id);
     expect(Number(tersimpan.totalBayar)).toBe(30000); // total tidak berubah
+  });
+
+  it('status tidak boleh mundur: LUNAS -> BELUM_LUNAS ditolak 400', async () => {
+    const res = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.admin)).send({ status: 'BELUM_LUNAS' });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/tidak bisa dikembalikan/i);
+    const tersimpan = await Transaksi.findByPk(trx.id);
+    expect(tersimpan.status).toBe('LUNAS');
+    expect(tersimpan.dibayarPada).not.toBeNull();
   });
 
   it('customer/kasir tandai LUNAS -> 403', async () => {

@@ -185,6 +185,14 @@ exports.updateStatus = async (req, res) => {
       await t.rollback();
       return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
     }
+    // Status tidak boleh mundur: LUNAS -> BELUM_LUNAS ditolak (jejak pembayaran dijaga).
+    if (data.status === 'LUNAS' && status === 'BELUM_LUNAS') {
+      await t.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'Transaksi yang sudah LUNAS tidak bisa dikembalikan ke BELUM_LUNAS',
+      });
+    }
     await data.update({ status, dibayarPada: status === 'LUNAS' ? new Date() : null }, { transaction: t });
     await t.commit();
     return res.json({ success: true, data });
