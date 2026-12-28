@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "test": "jest --runInBand",
     "migrate": "node migrations/run-migrations.js",
-    "db:describe": "node scripts/describe-db.js"
+    "db:describe": "node scripts/describe-db.js",
+    "seed": "node scripts/seed-dev.js"
   },
   "keywords": [
     "kk-fishing",

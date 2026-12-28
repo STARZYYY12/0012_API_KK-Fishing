@@ -84,6 +84,23 @@ Server berjalan di `http://localhost:3000`.
 >
 > Struktur kolom lengkap tiap tabel (setara `\d`): [`docs/schema-database.md`](docs/schema-database.md) — dibuat ulang dengan `node scripts/describe-db.js`.
 
+## Akun & Data Demo
+
+Ada dua cara mendapatkan akun ADMIN/KASIR:
+
+1. **Seed cepat (paling gampang)**
+   ```powershell
+   cd "D:/COOLYEAh/SEMESTER 5/PAM/KK-Fishing-Backend"
+   npm run seed        # idempotent, aman dijalankan berulang, ditolak di NODE_ENV=production
+   ```
+   Membuat: 1 ADMIN, 1 KASIR, 2 kolam (dengan tarif/jam), 2 kategori, 5 produk kantin.
+   ```
+   ADMIN  admin@kkfishing.local / Admin12345!
+   KASIR  kasir@kkfishing.local  / Kasir12345!
+   ```
+2. **Lewat aplikasi** — daftar di layar Register selalu menjadi CUSTOMER. Akun ADMIN/KASIR
+   dibuat oleh ADMIN di menu **Akun Staf** (atau `POST /api/users`).
+
 ## Status Per Hari
 
 | Hari | Fitur | Status |
