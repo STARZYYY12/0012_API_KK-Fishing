@@ -4,6 +4,7 @@
 // Ditolak jalan bila NODE_ENV=production.
 require('dotenv').config();
 const bcrypt = require('bcrypt');
+const { Op } = require('sequelize');
 const sequelize = require('../config/database');
 const User = require('../models/user');
 const Kolam = require('../models/kolam');
@@ -11,8 +12,8 @@ const Kategori = require('../models/kategori');
 const ProdukKantin = require('../models/produk_kantin');
 
 const AKUN = [
-  { kode: 'ADM001', name: 'Admin KK Fishing', email: 'admin@kkfishing.local', password: 'Admin12345!', role: 'ADMIN' },
-  { kode: 'KSR001', name: 'Kasir KK Fishing', email: 'kasir@kkfishing.local', password: 'Kasir12345!', role: 'KASIR' },
+  { kode: 'ADM001', name: 'Admin KK Fishing', email: 'admin@kkfishing.com', password: 'Admin12345!', role: 'ADMIN' },
+  { kode: 'KSR001', name: 'Kasir KK Fishing', email: 'kasir@kkfishing.com', password: 'Kasir12345!', role: 'KASIR' },
 ];
 
 const KOLAM = [
@@ -43,11 +44,22 @@ const PRODUK = [
 
   // 1) Akun ADMIN & KASIR
   for (const akun of AKUN) {
-    const ada = await User.findOne({ where: { email: akun.email } });
+    // Dicari lewat email baru ATAU kode akun, supaya email lama (mis. @kkfishing.local)
+    // ikut diganti tanpa membuat akun duplikat.
+    const ada = await User.findOne({ where: { [Op.or]: [{ email: akun.email }, { kode: akun.kode }] } });
     if (ada) {
-      // Pastikan role & status aktif benar (mis. akun pernah dibuat sebagai customer).
-      await ada.update({ role: akun.role, is_active: true, kode: ada.kode || akun.kode });
-      console.log(`- akun ${akun.role} sudah ada: ${akun.email} (role/status disinkronkan)`);
+      const emailLama = ada.email;
+      await ada.update({
+        email: akun.email,
+        kode: ada.kode || akun.kode,
+        role: akun.role,
+        is_active: true,
+      });
+      if (emailLama !== akun.email) {
+        console.log(`- akun ${akun.role} diganti email: ${emailLama} -> ${akun.email} (password tidak diubah)`);
+      } else {
+        console.log(`- akun ${akun.role} sudah ada: ${akun.email} (role/status disinkronkan)`);
+      }
     } else {
       await User.create({
         kode: akun.kode,
