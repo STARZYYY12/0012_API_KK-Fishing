@@ -56,7 +56,8 @@ exports.getById = async (req, res) => {
 exports.create = async (req, res) => {
   try {
     if (!isAdmin(req)) return deny(res);
-    const { name, email, password, role } = req.body;
+    const { name, password, role } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
 
     if (!name || !email || !password || !role) {
       return res.status(400).json({ success: false, message: 'name, email, password, role wajib diisi' });
@@ -95,7 +96,8 @@ exports.update = async (req, res) => {
     const user = await User.findByPk(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'Akun tidak ditemukan' });
 
-    const { name, email, role, password } = req.body;
+    const { name, role, password } = req.body;
+    const email = req.body.email === undefined ? undefined : String(req.body.email).trim().toLowerCase();
     const perubahan = {};
 
     if (name !== undefined) {

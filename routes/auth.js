@@ -6,7 +6,13 @@ const router = express.Router();
 
 const authValidation = [
   body('name').optional().trim().isLength({ min: 3, max: 100 }).withMessage('Name minimal 3 karakter'),
-  body('email').isEmail().withMessage('Email tidak valid'),
+  // Email dinormalisasi (trim + lowercase) SEBELUM divalidasi, disimpan, dan dicari.
+  // Tanpa ini, " admin@x.com " atau "Admin@X.com" gagal walau formatnya benar.
+  body('email')
+    .trim()
+    .toLowerCase()
+    .notEmpty().withMessage('Email wajib diisi')
+    .isEmail().withMessage('Email tidak valid'),
   body('password').isLength({ min: 8 }).withMessage('Password minimal 8 karakter'),
 ];
 

@@ -99,6 +99,14 @@ describe('Akun staf: buat akun', () => {
     dibuat = res.body.data;
   });
 
+  it('login dengan email berspasi & huruf besar tetap berhasil (normalisasi)', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: '  ADMIN.STAF@Test.Local  ', password: PW });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.email).toBe('admin.staf@test.local');
+  });
+
   it('akun baru bisa login', async () => {
     const res = await login('kasir.baru@test.local', 'Rahasia123');
     expect(res.status).toBe(200);

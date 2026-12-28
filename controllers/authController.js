@@ -32,7 +32,9 @@ exports.register = async (req, res) => {
       return res.status(400).json({ success: false, errors: errors.array() });
     }
 
-    const { name, email, password } = req.body;
+    const { name, password } = req.body;
+    // Normalisasi juga di controller (jaring pengaman bila validator berubah).
+    const email = String(req.body.email || '').trim().toLowerCase();
     const exists = await User.findOne({ where: { email } });
     if (exists) {
       return res.status(409).json({ success: false, message: 'Email sudah terdaftar' });
@@ -72,7 +74,9 @@ exports.login = async (req, res) => {
       return res.status(400).json({ success: false, errors: errors.array() });
     }
 
-    const { email, password } = req.body;
+    const { password } = req.body;
+    // Email dicari dalam bentuk ternormalisasi (trim + lowercase).
+    const email = String(req.body.email || '').trim().toLowerCase();
     const user = await User.findOne({ where: { email } });
     if (!user) {
       return res.status(401).json({ success: false, message: 'Email atau password salah' });
