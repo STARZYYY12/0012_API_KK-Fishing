@@ -70,6 +70,9 @@ Server berjalan di `http://localhost:3000`.
 | PUT | `/api/users/:id` | Ubah akun staf (nama/email/role/password) | Bearer ADMIN |
 | PATCH | `/api/users/:id/nonaktifkan` | Nonaktifkan akun (login ditolak) | Bearer ADMIN |
 | PATCH | `/api/users/:id/aktifkan` | Aktifkan kembali akun | Bearer ADMIN |
+| GET | `/api/dashboard` | Ringkasan admin (pendapatan hari ini/bulan ini, belum lunas, booking pending, pesanan berjalan, jumlah kolam/produk/staf) | Bearer ADMIN |
+| GET | `/api/laporan/ringkasan?dari=&sampai=` | Ringkasan pendapatan rentang tanggal (default bulan berjalan) | Bearer ADMIN |
+| GET | `/api/laporan/pendapatan?dari=&sampai=&grup=hari\|bulan&metodeBayar=` | Laporan pendapatan per periode + rincian transaksi LUNAS | Bearer ADMIN |
 
 > Transaksi hanya untuk **ADMIN** (KASIR & CUSTOMER 403). Tidak ada endpoint ubah nominal atau hapus transaksi.
 
@@ -98,6 +101,7 @@ Server berjalan di `http://localhost:3000`.
 | 20 | Fase 2: transaksi admin (skema baru, endpoint, 55 tes) | ✅ |
 | 21 | Koreksi RBAC: status booking hanya ADMIN, batal pesanan hanya KASIR, status transaksi tidak mundur, pengaman DB tes | ✅ |
 | 22 | CRUDS akun staf (ADMIN/KASIR) + kode otomatis + tes (82 tes) | ✅ |
+| 23 | Fase 3: dashboard + laporan pendapatan dari transaksi LUNAS, filter tanggal/metode, grup hari/bulan (98 tes) | ✅ |
 
 ## Catatan
 

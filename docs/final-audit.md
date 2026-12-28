@@ -53,6 +53,23 @@
 
 Catatan jujur: layar transaksi di Android **belum** dikerjakan (menyusul terpisah setelah backend lolos tes), dan build Android tidak bisa dijalankan di environment backend ini (tidak ada JDK/Android SDK).
 
+## Fase 3 (Hari 23) — dashboard & laporan pendapatan
+
+| # | Requirement | Status | Bukti |
+|---|---|---|---|
+| 1 | Pendapatan hanya dari transaksi `LUNAS` | ✅ | `controllers/laporanController.js` — filter `status='LUNAS'` |
+| 2 | Dasar waktu = `dibayar_pada` (bukan created_at) | ✅ | rentang `dibayar_pada >= dari AND < sampai+1hari` |
+| 3 | Filter tanggal `dari`/`sampai` | ✅ | default bulan berjalan; validasi format + `dari <= sampai` (400) |
+| 4 | Filter metode bayar TUNAI/TRANSFER | ✅ | `?metodeBayar=`; nilai lain 400 |
+| 5 | Laporan per periode (hari/bulan) + rincian transaksi | ✅ | `?grup=hari\|bulan` → `perPeriode` + `transaksi` |
+| 6 | Dashboard ringkas (hari ini, bulan ini, belum lunas, booking pending, pesanan berjalan, jumlah master) | ✅ | `GET /api/dashboard` |
+| 7 | Hanya ADMIN | ✅ | `authorize('ADMIN')` + tes kasir/customer 403, tanpa token 401 |
+| 8 | Data kosong tidak error | ✅ | rentang tanpa data → total 0, `perPeriode: []` |
+| 9 | Tes otomatis | ✅ | `__tests__/laporan.test.js` — 16 tes; total suite 98 lulus |
+| 10 | Uji integrasi HTTP nyata | ✅ | server `PORT=3999` + DB `kk_fishing_test`: dashboard 150000/2 trx, ringkasan Desember 150000, laporan Nov+Des 225000 (2 periode), kasir/customer 403, tanpa token 401, semua input salah 400 |
+
+Catatan: dashboard menghitung "hari ini" memakai zona Asia/Jakarta (+07:00), jadi transaksi yang dibayar 00:00–07:00 WIB tetap masuk hari yang benar.
+
 ## Status Final
 
 - Backend: Fase 1 selesai (Hari 19), Fase 2 selesai (Hari 20) — 55 tes lulus
