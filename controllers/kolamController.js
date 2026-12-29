@@ -22,8 +22,9 @@ exports.getById = async (req, res) => {
 // Field yang boleh ditulis admin (menghindari atribut asing dari body).
 // Detail yang dikelola admin: jenis pemancingan, jumlah lapak (kapasitas),
 // tarif per jam (harga), dan durasi standar per sesi (durasiJam).
-const FIELD_KOLAM = ['kode', 'nama', 'jenisIkan', 'kapasitas', 'harga', 'durasiJam', 'status'];
+const FIELD_KOLAM = ['kode', 'nama', 'jenisIkan', 'kapasitas', 'harga', 'durasiJam', 'sistem', 'status'];
 const STATUS_VALID = ['TERSEDIA', 'PENGGUNAAN', 'TERPAKAI'];
+const SISTEM_VALID = ['SESI', 'KILOAN'];
 const ambilField = (body) =>
   FIELD_KOLAM.reduce((acc, f) => {
     if (body[f] !== undefined) acc[f] = body[f];
@@ -60,6 +61,9 @@ const validasi = (payload, { buat }) => {
   }
   if (payload.status !== undefined && !STATUS_VALID.includes(payload.status)) {
     return `status harus salah satu dari: ${STATUS_VALID.join(', ')}`;
+  }
+  if (payload.sistem !== undefined && !SISTEM_VALID.includes(payload.sistem)) {
+    return `sistem harus ${SISTEM_VALID.join(' atau ')}`;
   }
   return null;
 };

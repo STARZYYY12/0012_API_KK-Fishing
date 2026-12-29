@@ -1,10 +1,19 @@
 const Booking = require('../models/booking');
 const Kolam = require('../models/kolam');
+const SesiKolam = require('../models/sesi_kolam');
+const { Op } = require('sequelize');
 const { parseJam, hitungTotalSewa } = require('../utils/bookingTotal');
 
 const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
+
+// detik sejak 00:00 -> "HH:MM:00" (format yang diterima kolom TIME)
+const keJam = (detik) => {
+  const j = Math.floor(detik / 3600);
+  const m = Math.floor((detik % 3600) / 60);
+  return `${String(j).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
+};
 
 exports.getAll = async (req, res) => {
   try {
@@ -30,15 +39,16 @@ exports.getById = async (req, res) => {
 
 exports.create = async (req, res) => {
   try {
-    const { kolamId, tanggal, jamMulai, jamSelesai } = req.body;
-    if (!kolamId || !tanggal || !jamMulai || !jamSelesai) {
-      return res.status(400).json({ success: false, message: 'kolamId, tanggal, jamMulai, jamSelesai wajib diisi' });
+    const { kolamId, tanggal } = req.body;
+    const sesiId = req.body.sesiId !== undefined ? req.body.sesiId : req.body.sesi_id;
+    let jamMulai = req.body.jamMulai;
+    let jamSelesai = req.body.jamSelesai;
+
+    if (!kolamId || !tanggal) {
+      return res.status(400).json({ success: false, message: 'kolamId dan tanggal wajib diisi' });
     }
     if (!POLA_TANGGAL.test(String(tanggal))) {
       return res.status(400).json({ success: false, message: 'Format tanggal harus YYYY-MM-DD' });
-    }
-    if (parseJam(jamMulai) === null || parseJam(jamSelesai) === null) {
-      return res.status(400).json({ success: false, message: 'Format jam harus HH:MM atau HH:MM:SS' });
     }
 
     const kolam = await Kolam.findByPk(kolamId);
@@ -47,10 +57,72 @@ exports.create = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Tarif kolam belum diset admin (kolam.harga)' });
     }
 
-    // Total dihitung SERVER dari tarif kolam x durasi; klien tidak boleh mengirim total.
-    const totalHarga = hitungTotalSewa(kolam.harga, jamMulai, jamSelesai);
-    if (totalHarga === null) {
-      return res.status(400).json({ success: false, message: 'jamSelesai harus lebih besar dari jamMulai' });
+    let sesi = null;
+    let totalHarga;
+
+    if (kolam.sistem === 'KILOAN') {
+      // Kolam buka terus (sistem kiloan): pembayaran dihitung per kg saat timbang di kasir,
+      // jadi total sewa booking = 0. Sesi tidak dipakai.
+      if (!jamMulai) {
+        return res.status(400).json({ success: false, message: 'jamMulai wajib diisi untuk kolam buka terus' });
+      }
+      const mulai = parseJam(jamMulai);
+      if (mulai === null) {
+        return res.status(400).json({ success: false, message: 'Format jam harus HH:MM atau HH:MM:SS' });
+      }
+      if (jamSelesai === undefined || jamSelesai === null || jamSelesai === '') {
+        // Slot 1 jam sebagai perkiraan durasi mancing; maksimal 23:59.
+        const selesai = Math.min(mulai + 3600, 23 * 3600 + 59 * 60);
+        if (selesai <= mulai) {
+          return res.status(400).json({ success: false, message: 'jamMulai terlalu malam; isi jamSelesai manual' });
+        }
+        jamSelesai = keJam(selesai);
+      } else if (parseJam(jamSelesai) === null) {
+        return res.status(400).json({ success: false, message: 'Format jam harus HH:MM atau HH:MM:SS' });
+      } else if (parseJam(jamSelesai) <= mulai) {
+        return res.status(400).json({ success: false, message: 'jamSelesai harus lebih besar dari jamMulai' });
+      }
+      totalHarga = 0;
+    } else {
+      // Kolam sistem SESI: kalau admin sudah mengatur jadwal, customer WAJIB pilih sesi.
+      const jumlahSesiAktif = await SesiKolam.count({ where: { kolamId, isAktif: true } });
+
+      if (sesiId !== undefined && sesiId !== null && sesiId !== '') {
+        // Sesi yang dikirim harus milik kolam ini (mencegah sesi kolam lain dipakai).
+        sesi = await SesiKolam.findOne({ where: { id: sesiId, kolamId } });
+        if (!sesi) {
+          return res.status(400).json({ success: false, message: 'Sesi tidak ditemukan untuk kolam ini' });
+        }
+        if (!sesi.isAktif) {
+          return res.status(400).json({ success: false, message: 'Sesi sedang tidak aktif' });
+        }
+        // Jam booking diambil dari sesi (admin yang menentukan), bukan dari klien.
+        jamMulai = sesi.jamMulai;
+        jamSelesai = sesi.jamSelesai;
+
+        const dobel = await Booking.findOne({
+          where: { sesiId: sesi.id, tanggal, userId: req.user.id, status: { [Op.ne]: 'DIBATALKAN' } },
+        });
+        if (dobel) {
+          return res.status(400).json({ success: false, message: 'Kamu sudah punya booking di sesi ini pada tanggal tersebut' });
+        }
+      } else if (jumlahSesiAktif > 0) {
+        return res.status(400).json({ success: false, message: 'sesiId wajib dipilih (kolam ini memakai jadwal sesi)' });
+      } else {
+        // Kolam lama yang belum punya jadwal sesi: tetap boleh isi jam manual.
+        if (!jamMulai || !jamSelesai) {
+          return res.status(400).json({ success: false, message: 'jamMulai dan jamSelesai wajib diisi' });
+        }
+        if (parseJam(jamMulai) === null || parseJam(jamSelesai) === null) {
+          return res.status(400).json({ success: false, message: 'Format jam harus HH:MM atau HH:MM:SS' });
+        }
+      }
+
+      // Total dihitung SERVER dari tarif kolam x durasi; klien tidak boleh mengirim total.
+      totalHarga = hitungTotalSewa(kolam.harga, jamMulai, jamSelesai);
+      if (totalHarga === null) {
+        return res.status(400).json({ success: false, message: 'jamSelesai harus lebih besar dari jamMulai' });
+      }
     }
 
     // Identitas dari token, bukan body (REQ-RBAC-4)
@@ -58,6 +130,7 @@ exports.create = async (req, res) => {
       userId: req.user.id,
       kolamId,
       tanggal,
+      sesiId: sesi ? sesi.id : null,
       jamMulai,
       jamSelesai,
       totalHarga,

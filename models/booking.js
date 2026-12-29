@@ -7,6 +7,8 @@ const Booking = sequelize.define('Booking', {
   userId: { type: DataTypes.INTEGER, allowNull: false },
   kolamId: { type: DataTypes.INTEGER, allowNull: false },
   tanggal: { type: DataTypes.DATEONLY, allowNull: false },
+  // Sesi yang dipakai (kolam sistem SESI). NULL untuk kolam KILOAN / data lama.
+  sesiId: { type: DataTypes.INTEGER },
   jamMulai: { type: DataTypes.TIME },
   jamSelesai: { type: DataTypes.TIME },
   // Snapshot total sewa: tarif kolam x durasi, dihitung server saat booking dibuat.

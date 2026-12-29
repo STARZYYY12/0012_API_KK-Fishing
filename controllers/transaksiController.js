@@ -5,6 +5,7 @@ const sequelize = require('../config/database');
 const Transaksi = require('../models/transaksi');
 const Pesanan = require('../models/pesanan');
 const Booking = require('../models/booking');
+const Kolam = require('../models/kolam');
 const { hapusFileBukti, UPLOAD_DIR } = require('../middleware/upload');
 
 const METODE = ['TUNAI', 'TRANSFER'];
@@ -130,8 +131,14 @@ exports.create = async (req, res) => {
         return res.status(400).json({ success: false, message: 'Booking sudah dibatalkan' });
       }
       if (Number(booking.totalHarga) <= 0) {
-        await t.rollback(); selesai = true;
-        return res.status(400).json({ success: false, message: 'Booking belum punya total harga (tarif kolam belum diset)' });
+        // Pengecualian kolam sistem KILOAN: sewa Rp 0 karena pembayaran dihitung
+        // per kg hasil tangkapan di kasir, bukan dari durasi.
+        const kolamBooking = await Kolam.findByPk(booking.kolamId, { transaction: t });
+        const kiloan = kolamBooking && kolamBooking.sistem === 'KILOAN';
+        if (!kiloan) {
+          await t.rollback(); selesai = true;
+          return res.status(400).json({ success: false, message: 'Booking belum punya total harga (tarif kolam belum diset)' });
+        }
       }
       const sudahAda = await Transaksi.findOne({ where: { bookingId: booking.id }, transaction: t });
       if (sudahAda) {
