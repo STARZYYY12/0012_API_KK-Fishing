@@ -167,3 +167,49 @@ describe('Akun staf: buat akun', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('Akun nonaktif: login & refresh token ditolak', () => {
+  let akunRefresh;
+
+  beforeAll(async () => {
+    const buat = await request(app).post('/api/users').set(auth(tok.admin)).send({
+      name: 'Kasir Refresh', email: 'kasir.refresh@test.local', password: 'Rahasia123', role: 'KASIR',
+    });
+    expect(buat.status).toBe(201);
+    akunRefresh = buat.body.data;
+  });
+
+  it('refresh token berfungsi saat akun aktif', async () => {
+    const masuk = await request(app).post('/api/auth/login')
+      .send({ email: 'kasir.refresh@test.local', password: 'Rahasia123' });
+    expect(masuk.status).toBe(200);
+
+    const res = await request(app).post('/api/auth/refresh').send({ refreshToken: masuk.body.data.refreshToken });
+    expect(res.status).toBe(200);
+    expect(res.body.data.accessToken).toBeDefined();
+  });
+
+  it('setelah dinonaktifkan: refresh token ditolak 403 dan token dibuang', async () => {
+    const masuk = await request(app).post('/api/auth/login')
+      .send({ email: 'kasir.refresh@test.local', password: 'Rahasia123' });
+    expect(masuk.status).toBe(200);
+    const refreshToken = masuk.body.data.refreshToken;
+
+    const off = await request(app).patch(`/api/users/${akunRefresh.id}/nonaktifkan`).set(auth(tok.admin));
+    expect(off.status).toBe(200);
+
+    const res = await request(app).post('/api/auth/refresh').send({ refreshToken });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/tidak aktif/i);
+
+    // token sudah dihapus -> percobaan kedua 401
+    const lagi = await request(app).post('/api/auth/refresh').send({ refreshToken });
+    expect(lagi.status).toBe(401);
+  });
+
+  it('login akun nonaktif -> 403', async () => {
+    const res = await request(app).post('/api/auth/login')
+      .send({ email: 'kasir.refresh@test.local', password: 'Rahasia123' });
+    expect(res.status).toBe(403);
+  });
+});
