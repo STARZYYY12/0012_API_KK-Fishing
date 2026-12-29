@@ -117,8 +117,8 @@ exports.uploadFoto = async (req, res) => {
     return res.status(201).json({ success: true, data });
   } catch (err) {
     if (req.file) hapusFileBukti(req.file.path);
-    return console.error('[controllers/produkController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    console.error('[controllers/produkController.js]', err);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
