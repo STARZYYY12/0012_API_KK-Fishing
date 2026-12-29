@@ -10,7 +10,8 @@
     "migrate": "node migrations/run-migrations.js",
     "db:describe": "node scripts/describe-db.js",
     "seed": "node scripts/seed-dev.js",
-    "dev:cleanup": "node scripts/dev-cleanup.js"
+    "dev:cleanup": "node scripts/dev-cleanup.js",
+    "smoke:fase5": "node scripts/smoke-fase5.js"
   },
   "keywords": [
     "kk-fishing",
