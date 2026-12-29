@@ -13,7 +13,7 @@ const ProdukKantin = require('../models/produk_kantin');
 
 const AKUN = [
   { kode: 'ADM001', name: 'Admin KK Fishing', email: 'admin@kkfishing.com', password: 'Admin12345!', role: 'ADMIN' },
-  { kode: 'KSR001', name: 'Kasir KK Fishing', email: 'kasir@kkfishing.com', password: 'Kasir12345!', role: 'KASIR' },
+  { kode: 'KSR001', name: 'Kasir KK Fishing', email: 'kasir@kkfishing.com', password: 'kasir12345', role: 'KASIR' },
 ];
 
 const KOLAM = [
