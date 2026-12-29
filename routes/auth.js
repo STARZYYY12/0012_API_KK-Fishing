@@ -1,5 +1,6 @@
 const express = require('express');
 const { body } = require('express-validator');
+const authenticate = require('../middleware/auth');
 const authController = require('../controllers/authController');
 
 const router = express.Router();
@@ -19,5 +20,7 @@ const authValidation = [
 router.post('/register', authValidation, authController.register);
 router.post('/login', authValidation, authController.login);
 router.post('/refresh', authController.refresh);
+// Logout wajib login: token yang dipakai mencabut refresh token milik pengguna itu.
+router.post('/logout', authenticate, authController.logout);
 
 module.exports = router;

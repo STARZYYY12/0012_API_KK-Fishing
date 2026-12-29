@@ -107,6 +107,24 @@ exports.login = async (req, res) => {
   }
 };
 
+// POST /api/auth/logout — cabut refresh token milik pengguna yang login (REQ-AUTH-7).
+// Tanpa refreshToken di body: semua token milik pengguna tersebut dicabut.
+exports.logout = async (req, res) => {
+  try {
+    const { refreshToken } = req.body || {};
+    const where = { userId: req.user.id };
+    if (refreshToken) where.token = refreshToken;
+    const dicabut = await RefreshToken.destroy({ where });
+    if (refreshToken && dicabut === 0) {
+      // Token sudah tidak ada / bukan milik pengguna: tetap sukses agar logout idempoten.
+      return res.json({ success: true, message: 'Logout berhasil', data: { dicabut: 0 } });
+    }
+    res.json({ success: true, message: 'Logout berhasil', data: { dicabut } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.refresh = async (req, res) => {
   try {
     const { refreshToken } = req.body;
