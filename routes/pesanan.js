@@ -10,6 +10,7 @@ router.get('/:id', authenticate, pesananController.getById);
 router.post('/from-cart', authenticate, pesananController.createFromCart);
 // Batalkan pesanan: KASIR saja (admin & customer tidak membatalkan pesanan).
 router.patch('/:id/cancel', authenticate, authorize('KASIR'), pesananController.cancel);
-router.patch('/:id/status', authenticate, authorize('ADMIN', 'KASIR'), pesananController.updateStatus);
+// Proses pesanan (sampai SELESAI + transaksi otomatis): KASIR (RBAC versi 3).
+router.patch('/:id/status', authenticate, authorize('KASIR'), pesananController.updateStatus);
 
 module.exports = router;

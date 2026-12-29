@@ -3,8 +3,10 @@ const Kolam = require('../models/kolam');
 const User = require('../models/user');
 const SesiKolam = require('../models/sesi_kolam');
 const { Op } = require('sequelize');
+const sequelize = require('../config/database');
 const { parseJam } = require('../utils/bookingTotal');
 const { bagianWib, tanggalValid } = require('../utils/waktu');
+const { catatTransaksiUntuk, bacaMetode, bacaBerat } = require('../utils/transaksiOtomatis');
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
 
@@ -226,14 +228,27 @@ const TRANSISI_BOOKING = {
 };
 
 exports.updateStatus = async (req, res) => {
+  const t = await sequelize.transaction();
+  let selesai = false;
   try {
-    const data = await Booking.findByPk(req.params.id);
-    if (!data) return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
-    // Status booking hanya diubah admin (route juga membatasi ke ADMIN).
-    if (req.user.role !== 'ADMIN') return deny(res);
+    // RBAC versi 3: perubahan status booking (dan penerimaan uang) dilakukan KASIR.
+    if (req.user.role !== 'KASIR') {
+      await t.rollback();
+      selesai = true;
+      return deny(res);
+    }
+
+    const data = await Booking.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!data) {
+      await t.rollback();
+      selesai = true;
+      return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
+    }
 
     const statusBaru = req.body.status;
     if (!TRANSISI_BOOKING[statusBaru]) {
+      await t.rollback();
+      selesai = true;
       return res.status(400).json({
         success: false,
         message: 'status harus salah satu: PENDING, DISETUJUI, BERLANGSUNG, SELESAI, DIBATALKAN',
@@ -241,16 +256,98 @@ exports.updateStatus = async (req, res) => {
     }
     const boleh = TRANSISI_BOOKING[data.status] || [];
     if (!boleh.includes(statusBaru)) {
+      await t.rollback();
+      selesai = true;
       return res.status(400).json({
         success: false,
         message: `Status booking tidak bisa diubah dari ${data.status} ke ${statusBaru}`,
       });
     }
-    await data.update({ status: statusBaru });
-    res.json({ success: true, data });
+
+    const kolam = await Kolam.findByPk(data.kolamId, { transaction: t });
+    const kiloan = Boolean(kolam && kolam.sistem === 'KILOAN');
+
+    const metode = bacaMetode(req.body);
+    if (metode.galat) {
+      await t.rollback();
+      selesai = true;
+      return res.status(400).json({ success: false, message: metode.galat });
+    }
+
+    // Transaksi otomatis (pemicu KASIR):
+    // - SESI: dibayar di muka saat Mulai (DISETUJUI -> BERLANGSUNG).
+    // - KILOAN: saat Selesai (BERLANGSUNG -> SELESAI) memakai berat timbangan.
+    let transaksi = null;
+    if (statusBaru === 'BERLANGSUNG' && !kiloan) {
+      if (Number(data.totalHarga) <= 0) {
+        await t.rollback();
+        selesai = true;
+        return res.status(400).json({ success: false, message: 'Booking belum punya total harga (tarif kolam belum diset)' });
+      }
+      const hasil = await catatTransaksiUntuk({
+        bookingId: data.id,
+        total: Number(data.totalHarga),
+        metodeBayar: metode.metode,
+        kasirId: req.user.id,
+        t,
+      });
+      transaksi = hasil.transaksi;
+    }
+
+    if (statusBaru === 'SELESAI') {
+      if (kiloan) {
+        const berat = bacaBerat(req.body);
+        if (berat.galat) {
+          await t.rollback();
+          selesai = true;
+          return res.status(400).json({ success: false, message: 'Untuk kolam kiloan, ' + berat.galat });
+        }
+        if (berat.berat === null) {
+          await t.rollback();
+          selesai = true;
+          return res.status(400).json({ success: false, message: 'beratKg wajib diisi saat menyelesaikan booking kolam kiloan' });
+        }
+        if (!(Number(kolam.harga) > 0)) {
+          await t.rollback();
+          selesai = true;
+          return res.status(400).json({ success: false, message: 'Tarif per kg kolam belum diset admin' });
+        }
+        const hasil = await catatTransaksiUntuk({
+          bookingId: data.id,
+          total: berat.berat * Number(kolam.harga),
+          metodeBayar: metode.metode,
+          beratKg: berat.berat,
+          kasirId: req.user.id,
+          t,
+        });
+        transaksi = hasil.transaksi;
+      } else {
+        // Pastikan booking SESI selalu punya transaksi (mis. data lama yang belum dibayar saat Mulai).
+        const hasil = await catatTransaksiUntuk({
+          bookingId: data.id,
+          total: Number(data.totalHarga),
+          metodeBayar: metode.metode,
+          kasirId: req.user.id,
+          t,
+        });
+        transaksi = hasil.transaksi;
+      }
+    }
+
+    await data.update({ status: statusBaru }, { transaction: t });
+    await t.commit();
+    selesai = true;
+    return res.json({ success: true, data, transaksi });
   } catch (err) {
+    if (!selesai) await t.rollback().catch(() => {});
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      return res.status(400).json({ success: false, message: 'Booking ini sudah punya transaksi' });
+    }
+    if (err.name === 'SequelizeDatabaseError' && err.parent && err.parent.code === '23514') {
+      return res.status(400).json({ success: false, message: err.parent.message || 'Data transaksi tidak valid' });
+    }
     console.error('[controllers/bookingController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -264,13 +361,13 @@ exports.cancel = async (req, res) => {
       if (data.status !== 'PENDING') {
         return res.status(400).json({ success: false, message: 'Customer hanya bisa membatalkan booking saat PENDING' });
       }
-    } else if (req.user.role === 'ADMIN') {
-      // Admin: boleh PENDING atau DISETUJUI (sebelum BERLANGSUNG)
+    } else if (req.user.role === 'KASIR') {
+      // RBAC versi 3: Kasir membatalkan booking PENDING atau DISETUJUI (sebelum BERLANGSUNG).
       if (!['PENDING', 'DISETUJUI'].includes(data.status)) {
-        return res.status(400).json({ success: false, message: 'Admin hanya bisa membatalkan booking PENDING atau DISETUJUI (sebelum BERLANGSUNG)' });
+        return res.status(400).json({ success: false, message: 'Kasir hanya bisa membatalkan booking PENDING atau DISETUJUI (sebelum BERLANGSUNG)' });
       }
     } else {
-      return deny(res); // KASIR tidak boleh kelola booking
+      return deny(res); // ADMIN hanya memantau (dashboard & laporan)
     }
     await data.update({ status: 'DIBATALKAN' });
     res.json({ success: true, data });

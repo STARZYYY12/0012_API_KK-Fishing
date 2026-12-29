@@ -6,6 +6,7 @@ const KeranjangBelanja = require('../models/keranjang_belanja');
 const ProdukKantin = require('../models/produk_kantin');
 const Kolam = require('../models/kolam');
 const Booking = require('../models/booking');
+const { catatTransaksiUntuk, bacaMetode } = require('../utils/transaksiOtomatis');
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
 
@@ -204,19 +205,72 @@ exports.cancel = async (req, res) => {
 };
 
 exports.updateStatus = async (req, res) => {
+  const t = await sequelize.transaction();
+  let selesai = false;
   try {
-    const data = await Pesanan.findByPk(req.params.id);
-    if (!data) return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan' });
-    // Status pesanan diubah kasir/admin (route sudah membatasi ke ADMIN/KASIR)
-    if (req.user.role === 'CUSTOMER') return deny(res);
+    // RBAC versi 3: pesanan diproses KASIR (ADMIN hanya baca).
+    if (req.user.role !== 'KASIR') {
+      await t.rollback();
+      selesai = true;
+      return deny(res);
+    }
+    const data = await Pesanan.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!data) {
+      await t.rollback();
+      selesai = true;
+      return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan' });
+    }
     // DIBATALKAN hanya lewat /cancel (agar stok selalu kembali)
     if (req.body.status === 'DIBATALKAN') {
+      await t.rollback();
+      selesai = true;
       return res.status(400).json({ success: false, message: 'Untuk membatalkan, gunakan PATCH /api/pesanan/:id/cancel (stok dikembalikan)' });
     }
-    await data.update({ status: req.body.status });
-    res.json({ success: true, data });
+    const STATUS_PESANAN = ['PENDING', 'DITERIMA', 'DIPROSES', 'SIAP_DIANTAR', 'SELESAI'];
+    const statusBaru = req.body.status;
+    if (!STATUS_PESANAN.includes(statusBaru)) {
+      await t.rollback();
+      selesai = true;
+      return res.status(400).json({ success: false, message: 'status harus salah satu: ' + STATUS_PESANAN.join(', ') });
+    }
+    if (data.status === 'DIBATALKAN') {
+      await t.rollback();
+      selesai = true;
+      return res.status(400).json({ success: false, message: 'Pesanan sudah dibatalkan' });
+    }
+
+    // Transaksi otomatis saat pesanan SELESAI (dipicu KASIR; kasir menerima uang).
+    let transaksi = null;
+    if (statusBaru === 'SELESAI') {
+      const metode = bacaMetode(req.body);
+      if (metode.galat) {
+        await t.rollback();
+        selesai = true;
+        return res.status(400).json({ success: false, message: metode.galat });
+      }
+      const hasil = await catatTransaksiUntuk({
+        pesananId: data.id,
+        total: Number(data.totalHarga),
+        metodeBayar: metode.metode,
+        kasirId: req.user.id,
+        t,
+      });
+      transaksi = hasil.transaksi;
+    }
+
+    await data.update({ status: statusBaru }, { transaction: t });
+    await t.commit();
+    selesai = true;
+    return res.json({ success: true, data, transaksi });
   } catch (err) {
+    if (!selesai) await t.rollback().catch(() => {});
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      return res.status(400).json({ success: false, message: 'Pesanan ini sudah punya transaksi' });
+    }
+    if (err.name === 'SequelizeDatabaseError' && err.parent && err.parent.code === '23514') {
+      return res.status(400).json({ success: false, message: err.parent.message || 'Data transaksi tidak valid' });
+    }
     console.error('[controllers/pesananController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };

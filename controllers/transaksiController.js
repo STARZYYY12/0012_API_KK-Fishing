@@ -13,8 +13,19 @@ const STATUS = ['BELUM_LUNAS', 'LUNAS'];
 const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
-const isAdmin = (req) => req.user && req.user.role === 'ADMIN';
+const isKasir = (req) => req.user && req.user.role === 'KASIR';
 const kodeTransaksi = (id) => 'TRX' + String(id).padStart(3, '0');
+
+// Metode pembayaran untuk pelunasan: wajib TUNAI/TRANSFER.
+const data_metode = (body) => {
+  const mentah = body.metodeBayar !== undefined ? body.metodeBayar : body.metode_bayar;
+  if (mentah === undefined || mentah === null || mentah === '') {
+    return { galat: 'metodeBayar wajib diisi (TUNAI atau TRANSFER) saat menandai LUNAS' };
+  }
+  const metode = String(mentah).toUpperCase();
+  if (!METODE.includes(metode)) return { galat: 'metodeBayar harus TUNAI atau TRANSFER' };
+  return { metode };
+};
 
 // Batas hari untuk filter dibayar_pada (zona waktu aplikasi: Asia/Jakarta = +07:00).
 const awalHari = (tgl) => new Date(`${tgl}T00:00:00+07:00`);
@@ -24,7 +35,7 @@ const akhirHari = (tgl) => new Date(`${tgl}T23:59:59.999+07:00`);
 // Hanya ADMIN (KASIR & CUSTOMER 403).
 exports.getAll = async (req, res) => {
   try {
-    if (!isAdmin(req)) return deny(res);
+    if (!isKasir(req)) return deny(res);
     const where = {};
     const { status, metodeBayar, dari, sampai, pesananId, bookingId } = req.query;
 
@@ -57,7 +68,7 @@ exports.getAll = async (req, res) => {
 
 exports.getById = async (req, res) => {
   try {
-    if (!isAdmin(req)) return deny(res);
+    if (!isKasir(req)) return deny(res);
     const data = await Transaksi.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
     res.json({ success: true, data });
@@ -73,7 +84,7 @@ exports.create = async (req, res) => {
   const t = await sequelize.transaction();
   let selesai = false;
   try {
-    if (!isAdmin(req)) {
+    if (!isKasir(req)) {
       await t.rollback();
       selesai = true;
       return deny(res);
@@ -187,7 +198,7 @@ exports.create = async (req, res) => {
       status: 'BELUM_LUNAS',
       totalBayar,
       beratKg,
-      adminId: req.user.id,
+      dicatatOleh: req.user.id,
     }, { transaction: t });
 
     // Kode mengikuti id (TRX001, TRX002, ...) sehingga tidak perlu hitung manual/race.
@@ -216,7 +227,7 @@ exports.create = async (req, res) => {
 exports.updateStatus = async (req, res) => {
   const t = await sequelize.transaction();
   try {
-    if (!isAdmin(req)) {
+    if (!isKasir(req)) {
       await t.rollback();
       return deny(res);
     }
@@ -224,6 +235,12 @@ exports.updateStatus = async (req, res) => {
     if (!STATUS.includes(status)) {
       await t.rollback();
       return res.status(400).json({ success: false, message: 'status harus BELUM_LUNAS atau LUNAS' });
+    }
+    // Kasir menerima uang: saat menandai LUNAS, metode pembayaran wajib dikirim.
+    let metode = data_metode(req.body);
+    if (status === 'LUNAS' && metode.galat) {
+      await t.rollback();
+      return res.status(400).json({ success: false, message: metode.galat });
     }
     const data = await Transaksi.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!data) {
@@ -238,13 +255,17 @@ exports.updateStatus = async (req, res) => {
         message: 'Transaksi yang sudah LUNAS tidak bisa dikembalikan ke BELUM_LUNAS',
       });
     }
-    await data.update({ status, dibayarPada: status === 'LUNAS' ? new Date() : null }, { transaction: t });
+    await data.update({
+      status,
+      metodeBayar: status === 'LUNAS' ? metode.metode : data.metodeBayar,
+      dibayarPada: status === 'LUNAS' ? new Date() : null,
+    }, { transaction: t });
     await t.commit();
     return res.json({ success: true, data });
   } catch (err) {
     await t.rollback().catch(() => {});
-    return console.error('[controllers/transaksiController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    console.error('[controllers/transaksiController.js]', err);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -252,7 +273,7 @@ exports.updateStatus = async (req, res) => {
 // Opsional, hanya untuk transaksi TRANSFER, hanya admin.
 exports.uploadBukti = async (req, res) => {
   try {
-    if (!isAdmin(req)) {
+    if (!isKasir(req)) {
       if (req.file) hapusFileBukti(req.file.path);
       return deny(res);
     }
@@ -274,22 +295,22 @@ exports.uploadBukti = async (req, res) => {
     return res.status(201).json({ success: true, data });
   } catch (err) {
     if (req.file) hapusFileBukti(req.file.path);
-    return console.error('[controllers/transaksiController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    console.error('[controllers/transaksiController.js]', err);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
 // GET /api/transaksi/:id/bukti — admin lihat file bukti (tidak dibuka sebagai static publik).
 exports.getBukti = async (req, res) => {
   try {
-    if (!isAdmin(req)) return deny(res);
+    if (!isKasir(req)) return deny(res);
     const data = await Transaksi.findByPk(req.params.id);
     if (!data || !data.buktiBayar) return res.status(404).json({ success: false, message: 'Bukti bayar tidak ada' });
     const file = path.join(UPLOAD_DIR, path.basename(data.buktiBayar));
     if (!fs.existsSync(file)) return res.status(404).json({ success: false, message: 'File bukti tidak ditemukan di penyimpanan' });
     return res.sendFile(file);
   } catch (err) {
-    return console.error('[controllers/transaksiController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    console.error('[controllers/transaksiController.js]', err);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
