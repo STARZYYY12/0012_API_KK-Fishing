@@ -1,7 +1,8 @@
-// Seed data development KK Fishing: akun ADMIN & KASIR + kolam/kategori/produk dasar.
-// Pakai: npm run seed
-// Idempotent: data yang sudah ada (berdasarkan email/kode) tidak diduplikasi.
-// Ditolak jalan bila NODE_ENV=production.
+// Seed data DEVELOPMENT/TES saja (tidak jalan otomatis, hanya lewat `npm run seed`).
+// Isi: akun ADMIN & KASIR (kredensial dari .env), kolam Galatama Lele (sistem SESI,
+// 2 sesi harian) dan kolam Ikan Mas Kiloan (KILOAN, jam operasional 08:00-23:00).
+// Nilai kapasitas & harga adalah CONTOH; admin dapat mengubahnya lewat aplikasi.
+// Idempotent: dijalankan dua kali tidak membuat duplikasi. Ditolak bila NODE_ENV=production.
 require('dotenv').config();
 const bcrypt = require('bcrypt');
 const { Op } = require('sequelize');
@@ -12,23 +13,35 @@ const SesiKolam = require('../models/sesi_kolam');
 const Kategori = require('../models/kategori');
 const ProdukKantin = require('../models/produk_kantin');
 
+// Kredensial TIDAK ditulis di kode: wajib dari .env (ADMIN_EMAIL/ADMIN_PASSWORD, dst).
 const AKUN = [
-  { kode: 'ADM001', name: 'Admin KK Fishing', email: 'admin@kkfishing.com', password: 'Admingacor', role: 'ADMIN' },
-  { kode: 'KSR001', name: 'Kasir KK Fishing', email: 'kasir@kkfishing.com', password: 'Kasirgacor', role: 'KASIR' },
+  {
+    kode: 'ADM001',
+    name: 'Admin KK Fishing',
+    email: process.env.ADMIN_EMAIL,
+    password: process.env.ADMIN_PASSWORD,
+    role: 'ADMIN',
+  },
+  {
+    kode: 'KSR001',
+    name: 'Kasir KK Fishing',
+    email: process.env.KASIR_EMAIL,
+    password: process.env.KASIR_PASSWORD,
+    role: 'KASIR',
+  },
 ];
 
 const KOLAM = [
-  // Galatama lele: sistem sesi, 3 jam per sesi, tarif per jam.
-  { kode: 'KF001', nama: 'Kolam Galatama Lele', jenisIkan: 'Lele', kapasitas: 30, harga: 50000, durasiJam: 3, sistem: 'SESI', status: 'TERSEDIA' },
-  { kode: 'KF002', nama: 'Kolam Lele B', jenisIkan: 'Lele', kapasitas: 25, harga: 40000, durasiJam: 1, sistem: 'SESI', status: 'TERSEDIA' },
-  // Kolam mas: buka terus (kiloan), harga per kg, pembayaran ditimbang di kasir.
-  { kode: 'KF003', nama: 'Kolam Ikan Mas Kiloan', jenisIkan: 'Mas', kapasitas: 30, harga: 35000, durasiJam: 1, sistem: 'KILOAN', status: 'TERSEDIA' },
+  // Galatama Lele: sistem SESI, 3 jam per sesi. Harga & kapasitas CONTOH.
+  { kode: 'KF001', nama: 'Galatama Lele', jenisIkan: 'Lele', kapasitas: 20, harga: 50000, durasiJam: 3, sistem: 'SESI', status: 'TERSEDIA' },
+  // Ikan Mas Kiloan: buka terus 08:00-23:00, harga CONTOH per kg.
+  { kode: 'KF003', nama: 'Ikan Mas Kiloan', jenisIkan: 'Mas', kapasitas: 30, harga: 35000, durasiJam: 1, sistem: 'KILOAN', jamBuka: '08:00', jamTutup: '23:00', status: 'TERSEDIA' },
 ];
 
-// Jadwal sesi mancing yang ditentukan admin (berlaku setiap hari).
+// Jadwal sesi mancing yang ditentukan admin (berlaku setiap hari). Kuota CONTOH.
 const SESI = [
-  { kolam: 'KF001', nama: 'Sesi 1', jamMulai: '14:00', jamSelesai: '17:00' },
-  { kolam: 'KF001', nama: 'Sesi 2', jamMulai: '20:00', jamSelesai: '23:00' },
+  { kolam: 'KF001', nama: 'Sesi 1', jamMulai: '14:00', jamSelesai: '17:00', kuota: 20 },
+  { kolam: 'KF001', nama: 'Sesi 2', jamMulai: '20:00', jamSelesai: '23:00', kuota: 20 },
 ];
 
 const KATEGORI = [
@@ -52,15 +65,20 @@ const PRODUK = [
 
   console.log('Database:', process.env.DB_NAME);
 
-  // 1) Akun ADMIN & KASIR
+  // 1) Akun ADMIN & KASIR — kredensial WAJIB dari .env, tidak ada password di kode.
   for (const akun of AKUN) {
+    if (!akun.email || !akun.password) {
+      console.warn(
+        `- akun ${akun.role} DILEWATI: isi ${akun.role === 'ADMIN' ? 'ADMIN_EMAIL/ADMIN_PASSWORD' : 'KASIR_EMAIL/KASIR_PASSWORD'} di .env`
+      );
+      continue;
+    }
     // Dicari lewat email baru ATAU kode akun, supaya email lama (mis. @kkfishing.local)
     // ikut diganti tanpa membuat akun duplikat.
     const ada = await User.findOne({ where: { [Op.or]: [{ email: akun.email }, { kode: akun.kode }] } });
     if (ada) {
       const emailLama = ada.email;
-      // Password demo ikut diset ulang supaya login selalu bisa dipakai
-      // (kalau lupa password, cukup jalankan `npm run seed` lagi).
+      // Password ikut disinkronkan dari .env (kalau lupa password, jalankan seed lagi).
       await ada.update({
         email: akun.email,
         kode: ada.kode || akun.kode,
@@ -69,9 +87,9 @@ const PRODUK = [
         password_hash: await bcrypt.hash(akun.password, 10),
       });
       if (emailLama !== akun.email) {
-        console.log(`- akun ${akun.role} diganti email: ${emailLama} -> ${akun.email} (password diset ulang)`);
+        console.log(`- akun ${akun.role} diganti email: ${emailLama} -> ${akun.email} (password dari .env)`);
       } else {
-        console.log(`- akun ${akun.role} sudah ada: ${akun.email} (role/status/password disinkronkan)`);
+        console.log(`- akun ${akun.role} sudah ada: ${akun.email} (role/status/password dari .env)`);
       }
     } else {
       await User.create({
@@ -86,7 +104,7 @@ const PRODUK = [
     }
   }
 
-  // 2) Kolam + tarif per jam (wajib > 0 supaya booking bisa dibuat)
+  // 2) Kolam (Galatama Lele SESI + Ikan Mas Kiloan). Harga/kapasitas = CONTOH.
   for (const k of KOLAM) {
     const ada = await Kolam.findOne({ where: { kode: k.kode } });
     if (ada) {
@@ -97,9 +115,11 @@ const PRODUK = [
         harga: k.harga,
         durasiJam: k.durasiJam,
         sistem: k.sistem,
+        jamBuka: k.sistem === 'KILOAN' ? k.jamBuka : null,
+        jamTutup: k.sistem === 'KILOAN' ? k.jamTutup : null,
         status: k.status,
       });
-      console.log(`- kolam ${k.kode} sudah ada (${k.sistem}, Rp ${k.harga}/jam, ${k.durasiJam} jam/sesi)`);
+      console.log(`- kolam ${k.kode} sudah ada (${k.sistem}, Rp ${k.harga}, ${k.durasiJam} jam/sesi)`);
     } else {
       await Kolam.create(k);
       console.log(`- kolam ${k.kode} dibuat (${k.nama}, ${k.sistem}, Rp ${k.harga})`);
@@ -115,13 +135,14 @@ const PRODUK = [
     }
     const ada = await SesiKolam.findOne({ where: { kolamId: kolam.id, nama: s.nama } });
     if (ada) {
-      await ada.update({ jamMulai: s.jamMulai, jamSelesai: s.jamSelesai, isAktif: true });
-      console.log(`- sesi ${s.kolam} ${s.nama} sudah ada (${s.jamMulai}-${s.jamSelesai})`);
+      await ada.update({ jamMulai: s.jamMulai, jamSelesai: s.jamSelesai, isAktif: true, kuota: s.kuota });
+      console.log(`- sesi ${s.kolam} ${s.nama} sudah ada (${s.jamMulai}-${s.jamSelesai}, kuota ${s.kuota})`);
     } else {
       await SesiKolam.create({
-        kolamId: kolam.id, nama: s.nama, jamMulai: s.jamMulai, jamSelesai: s.jamSelesai, isAktif: true,
+        kolamId: kolam.id, nama: s.nama, jamMulai: s.jamMulai, jamSelesai: s.jamSelesai,
+        isAktif: true, kuota: s.kuota,
       });
-      console.log(`- sesi ${s.kolam} ${s.nama} dibuat (${s.jamMulai}-${s.jamSelesai})`);
+      console.log(`- sesi ${s.kolam} ${s.nama} dibuat (${s.jamMulai}-${s.jamSelesai}, kuota ${s.kuota})`);
     }
   }
 
@@ -160,7 +181,7 @@ const PRODUK = [
   semuaUser.forEach((u) => console.log(`  ${u.role.padEnd(8)} ${u.email} (aktif=${u.is_active})`));
 
   console.log('\nLogin aplikasi (emulator, backend harus jalan di localhost:3000):');
-  AKUN.forEach((a) => console.log(`  ${a.role.padEnd(8)} ${a.email} / ${a.password}`));
+  AKUN.forEach((a) => console.log(`  ${a.role.padEnd(8)} ${a.email || '-'} / (password dari .env)`));
 
   await sequelize.close();
 })().catch(async (err) => {
