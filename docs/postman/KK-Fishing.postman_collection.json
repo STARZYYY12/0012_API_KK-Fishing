@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "KK Fishing API — Fase 5 (uji menyeluruh)",
-    "description": "Koleksi Postman untuk seluruh endpoint KK Fishing.\n\nUrutan pakai: 00 Health -> 01 Auth (mengisi token) -> folder berikutnya.\nEnvironment wajib diisi dari backend/.env: adminEmail, adminPassword, kasirEmail, kasirPassword.\nEndpoint non-publik memakai header Authorization: Bearer <token>.",
+    "description": "Koleksi Postman untuk seluruh endpoint KK Fishing.\n\nUrutan pakai: 00 Health -> 01 Auth (mengisi token) -> folder berikutnya.\nEnvironment wajib diisi dari backend/.env: adminEmail, adminPassword, kasirEmail, kasirPassword.\nEndpoint non-publik memakai header Authorization: Bearer <token>.\n\nRBAC versi 3: KASIR menerima pembayaran (ubah status booking/pesanan + semua endpoint transaksi); ADMIN hanya dashboard, laporan, dan data master (403 pada transaksi & ubah status); CUSTOMER tidak berubah. Jalankan folder 01 Auth dulu agar adminToken/kasirToken/customerToken terisi.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -1350,13 +1350,13 @@
           ]
         },
         {
-          "name": "Setujui booking (ADMIN)",
+          "name": "Setujui booking PENDING -> DISETUJUI (KASIR)",
           "request": {
             "method": "PATCH",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{adminToken}}",
+                "value": "Bearer {{kasirToken}}",
                 "type": "text"
               },
               {
@@ -1407,7 +1407,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{adminToken}}",
+                "value": "Bearer {{kasirToken}}",
                 "type": "text"
               },
               {
@@ -1452,13 +1452,13 @@
           ]
         },
         {
-          "name": "Kasir ubah status booking (403)",
+          "name": "Admin ubah status booking (403)",
           "request": {
             "method": "PATCH",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{kasirToken}}",
+                "value": "Bearer {{adminToken}}",
                 "type": "text"
               },
               {
@@ -1497,6 +1497,159 @@
                 "exec": [
                   "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
                   "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mulai SESI + terima pembayaran TUNAI (KASIR)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/{{bookingId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                "{{bookingId}}",
+                "status"
+              ]
+            },
+            "description": "Transaksi otomatis: SESI dibayar di muka saat Mulai. Respons memuat data.transaksi (LUNAS bila metode dikirim).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"BERLANGSUNG\",\n  \"metodeBayar\": \"TUNAI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('transaksi otomatis LUNAS', () => { const t = pm.response.json().transaksi; pm.expect(t.status).to.eql('LUNAS'); pm.expect(t.metodeBayar).to.eql('TUNAI'); });",
+                  "try { pm.collectionVariables.set('transaksiId', pm.response.json().transaksi.id); } catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Selesai KILOAN + berat kg (KASIR)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/{{bookingId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                "{{bookingId}}",
+                "status"
+              ]
+            },
+            "description": "KILOAN: transaksi dibuat saat Selesai, total = berat x kolam.harga (per kg), dihitung server.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SELESAI\",\n  \"beratKg\": 2.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('transaksi kiloan menghitung berat x harga', () => { const t = pm.response.json().transaksi; pm.expect(Number(t.beratKg)).to.eql(2.5); pm.expect(Number(t.totalBayar)).to.be.above(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Selesai KILOAN tanpa beratKg (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/{{bookingId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                "{{bookingId}}",
+                "status"
+              ]
+            },
+            "description": "Transaksi otomatis: SESI dibayar di muka saat Mulai. Respons memuat data.transaksi (LUNAS bila metode dikirim).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SELESAI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.expect(pm.response.code).to.eql(400));"
                 ]
               }
             }
@@ -2424,7 +2577,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"DITERIMA\"\n}",
+              "raw": "{\n  \"status\": \"SELESAI\",\n  \"metodeBayar\": \"TUNAI\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2479,6 +2632,56 @@
               }
             }
           ]
+        },
+        {
+          "name": "Admin ubah status pesanan (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan/{{pesananId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pesanan",
+                "{{pesananId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SELESAI\",\n  \"metodeBayar\": \"TUNAI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.expect(pm.response.code).to.eql(403));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2487,13 +2690,13 @@
       "description": "",
       "item": [
         {
-          "name": "Catat transaksi booking SESI (ADMIN)",
+          "name": "Catat transaksi booking SESI (KASIR)",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{adminToken}}",
+                "value": "Bearer {{kasirToken}}",
                 "type": "text"
               },
               {
@@ -2537,13 +2740,13 @@
           ]
         },
         {
-          "name": "Catat transaksi booking KILOAN 2 kg (ADMIN)",
+          "name": "Catat transaksi booking KILOAN 2 kg (KASIR)",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{adminToken}}",
+                "value": "Bearer {{kasirToken}}",
                 "type": "text"
               },
               {
@@ -2587,13 +2790,13 @@
           ]
         },
         {
-          "name": "Tandai LUNAS (ADMIN)",
+          "name": "Tandai LUNAS (KASIR)",
           "request": {
             "method": "PATCH",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{adminToken}}",
+                "value": "Bearer {{kasirToken}}",
                 "type": "text"
               },
               {
@@ -2616,7 +2819,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"LUNAS\"\n}",
+              "raw": "{\n  \"status\": \"LUNAS\",\n  \"metodeBayar\": \"TRANSFER\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2630,8 +2833,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
-                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('dibayarPada terisi', () => pm.expect(pm.response.json().data.dibayarPada).to.not.be.null);",
+                  "pm.test('metode TRANSFER tersimpan', () => pm.expect(pm.response.json().data.metodeBayar).to.eql('TRANSFER'));"
                 ]
               }
             }
@@ -2644,7 +2848,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{adminToken}}",
+                "value": "Bearer {{kasirToken}}",
                 "type": "text"
               },
               {
@@ -2681,21 +2885,104 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status 400-400', () => pm.expect(pm.response.code).to.be.within(400, 400));",
-                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                  "pm.test('status 400', () => pm.expect(pm.response.code).to.eql(400));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Daftar transaksi (ADMIN)",
+          "name": "Tandai LUNAS tanpa metode (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transaksi/{{transaksiId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transaksi",
+                "{{transaksiId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"LUNAS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.expect(pm.response.code).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin daftar transaksi (403)",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transaksi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transaksi"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.expect(pm.response.code).to.eql(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar transaksi (KASIR)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
                 "type": "text"
               }
             ],
@@ -2765,8 +3052,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
-                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                  "pm.test('status 403', () => pm.expect(pm.response.code).to.eql(403));"
                 ]
               }
             }
@@ -2861,13 +3147,27 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/laporan/pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=hari",
+              "raw": "{{baseUrl}}/laporan/pendapatan?dari=2026-11-01&sampai=2026-12-31&grup=hari",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "laporan",
                 "pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=hari"
+              ],
+              "query": [
+                {
+                  "key": "dari",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "sampai",
+                  "value": "2026-12-31"
+                },
+                {
+                  "key": "grup",
+                  "value": "hari"
+                }
               ]
             },
             "description": ""
@@ -2897,13 +3197,27 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/laporan/pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=bulan",
+              "raw": "{{baseUrl}}/laporan/pendapatan?dari=2026-11-01&sampai=2026-12-31&grup=bulan",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "laporan",
                 "pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=bulan"
+              ],
+              "query": [
+                {
+                  "key": "dari",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "sampai",
+                  "value": "2026-12-31"
+                },
+                {
+                  "key": "grup",
+                  "value": "bulan"
+                }
               ]
             },
             "description": ""
@@ -2916,6 +3230,123 @@
                 "exec": [
                   "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
                   "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pendapatan 7 hari terakhir + deret harian (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/laporan/pendapatan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "laporan",
+                "pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=hari"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('deret harian 7 hari', () => pm.expect(pm.response.json().data.deretHarian.length).to.eql(7));",
+                  "pm.test('hari tanpa pendapatan bernilai 0', () => { const d = pm.response.json().data.deretHarian; pm.expect(d.every(x => typeof x.total === 'number' && x.total >= 0)).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rentang 91 hari ditolak (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/laporan/pendapatan?dari=2026-01-01&sampai=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "laporan",
+                "pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=hari"
+              ],
+              "query": [
+                {
+                  "key": "dari",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "sampai",
+                  "value": "2026-12-31"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.expect(pm.response.code).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pendapatan kasir (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/laporan/pendapatan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "laporan",
+                "pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=hari"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.expect(pm.response.code).to.eql(403));"
                 ]
               }
             }

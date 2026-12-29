@@ -195,3 +195,30 @@ Cara uji manual (diperlukan build + emulator):
 - Backend: Fase 1–5 selesai — `npm test` **17 suite / 271 tes lulus**, smoke HTTP **103/103 PASS**, Postman **73 request**, matriks CRUDS 5 fitur terisi penuh.
 - Android: kode lengkap untuk seluruh fase, **BELUM DIBUILD**; checklist uji manual di `KK-Fishing-Android/README.md`.
 - Commit masih lokal (pemilik yang push).
+
+
+## RBAC versi 3 — KASIR menerima pembayaran (perubahan keputusan pemilik)
+
+Perubahan ini menggantikan aturan "transaksi hanya ADMIN". Audit memakai matriks di bawah dan **tidak** menandainya sebagai pelanggaran.
+
+| Aksi | KASIR | ADMIN | CUSTOMER | Bukti tes |
+|---|---|---|---|---|
+| Ubah status booking (Setujui/Mulai/Selesai/Batal) | 200 | 403 | 403 | `rbac_v3.test.js` (matriks role), `roles.test.js` |
+| Semua endpoint transaksi (`GET/POST/PATCH`, bukti) | 200 | 403 | 403 | `rbac_v3.test.js`, `transaksi.test.js`, `upload.test.js` |
+| Proses/batalkan pesanan | 200 | 403 | 403 | `rbac_v3.test.js`, `roles.test.js` |
+| Laporan ringkasan & pendapatan | 403 | 200 | 403 | `laporan.test.js`, `rbac_v3.test.js` |
+| Baca daftar booking/pesanan | 200 (semua) | 200 (semua, baca saja) | 200 (hanya miliknya) | `rbac_v3.test.js` |
+| CRUDS master (kolam, sesi, kategori, produk, akun staf) | 403 | 200 | 403 | `roles.test.js`, `kolam.test.js`, `menu.test.js` |
+
+Pemicu transaksi otomatis (dieksekusi KASIR, atomik, tanpa ganda):
+
+| Kejadian | Transaksi | Total | Tes |
+|---|---|---|---|
+| booking SESI `DISETUJUI -> BERLANGSUNG` | dibuat saat Mulai (dibayar di muka) | `booking.total_harga` (snapshot) | `rbac_v3.test.js` "Mulai dengan TUNAI" |
+| booking KILOAN `BERLANGSUNG -> SELESAI` | dibuat saat Selesai, wajib `beratKg > 0` | `berat_kg x kolam.harga` | `rbac_v3.test.js` "berat 2,5 kg" |
+| pesanan -> `SELESAI` | dibuat saat Selesai | `pesanan.total_harga` | `rbac_v3.test.js` "KASIR menyelesaikan pesanan" |
+
+Catatan teknis:
+- Kolom `transaksi.admin_id` di-*rename* menjadi `transaksi.dicatat_oleh` (migration `20261229_fase5b_rbac_v3.sql`, RENAME COLUMN — bukan kolom baru); isinya id KASIR yang mencatat/melunasi.
+- `metode_bayar` boleh NULL ("bayar nanti") dengan CHECK `chk_transaksi_metode`; CHECK `chk_transaksi_lunas_metode` mewajibkan metode saat LUNAS.
+- `GET /api/laporan/pendapatan` menambah `deretHarian` (semua hari pada rentang, hari kosong = 0, zona Asia/Jakarta, hanya LUNAS), default 7 hari terakhir, maksimal 90 hari.

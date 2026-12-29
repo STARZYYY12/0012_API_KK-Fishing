@@ -150,6 +150,7 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 | 28 | Data usaha final: harga SESI **per sesi** (Rp100.000, total booking = kolam.harga), seed canonical 2 kolam, skrip `npm run dev:cleanup` untuk KF002 (211 tes) | ✅ |
 | 29 | Fase 5 — uji menyeluruh: smoke test HTTP 90 pemeriksaan (90 PASS), 4 cacat diperbaiki (logout mencabut refresh token, alur status booking, keranjang wajib login + milik sendiri, route tak dikenal 404), koleksi Postman 68 request, final audit (229 tes) | ✅ |
 | 30 | Review Fase 5 — transaksi KILOAN berbasis `berat_kg` (+ trigger DB), pencarian/filter booking, `pesanan.nomor_lapak` wajib, SEC-5 pesan 500 generik, pencarian kolam/kategori/produk, hapus kolam 409 & produk nonaktif, matriks CRUDS 5 fitur (271 tes, smoke 103, Postman 73) | ✅ |
+| 31 | **RBAC versi 3** — KASIR menerima pembayaran (ubah status booking/pesanan + semua endpoint transaksi, `dicatat_oleh`), ADMIN hanya dashboard/laporan/data master, transaksi otomatis (SESI saat Mulai, KILOAN saat Selesai + `berat_kg`, pesanan saat SELESAI, `metode_bayar` nullable), rename `transaksi.admin_id` → `dicatat_oleh`, `deretHarian` pada laporan pendapatan (default 7 hari, maks 90) (294 tes, smoke 109, Postman 82) | ✅ |
 
 ## Pengujian Menyeluruh (Fase 5)
 
@@ -160,7 +161,7 @@ Dua lapis pengujian, keduanya dijalankan sungguhan (bukan simulasi):
 ```bash
 npm test
 ```
-Keluaran terakhir: **17 suite, 271 tes lulus** (229 tes Fase 5 + 42 tes review Fase 5: `fase5b.test.js` 24, `menu.test.js` 16, tes hapus/search kolam 2).
+Keluaran terakhir: **18 suite, 294 tes lulus** (229 tes Fase 5 + 42 tes review Fase 5: `fase5b.test.js` 24, `menu.test.js` 16, tes hapus/search kolam 2).
 
 **B. Smoke test HTTP nyata (server hidup + DB terpisah)**
 

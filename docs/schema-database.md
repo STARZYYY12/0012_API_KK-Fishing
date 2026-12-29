@@ -168,18 +168,18 @@ Index: `detail_pesanan_pkey`
 | id | integer | TIDAK | nextval('transaksi_id_seq'::regclass) |
 | kode | varchar | ya | - |
 | pesanan_id | integer | ya | - |
-| metode_bayar | enum_transaksi_metode_bayar | TIDAK | - |
+| metode_bayar | enum_transaksi_metode_bayar | ya (NULL = bayar nanti) | - |
 | status | enum_transaksi_status | TIDAK | 'BELUM_LUNAS'::enum_transaksi_status |
 | total_bayar | numeric | TIDAK | - |
 | created_at | timestamptz | TIDAK | - |
 | updated_at | timestamptz | TIDAK | - |
 | booking_id | integer | ya | - |
-| admin_id | integer | TIDAK | - |
+| dicatat_oleh | integer | TIDAK | - |
 | bukti_bayar | varchar | ya | - |
 | dibayar_pada | timestamptz | ya | - |
 | berat_kg | numeric | ya | - |
 
-Constraint: `chk_transaksi_berat_hanya_booking` (CHECK (((berat_kg IS NULL) OR (pesanan_id IS NULL)))); `chk_transaksi_berat_positif` (CHECK (((berat_kg IS NULL) OR (berat_kg > (0)::numeric)))); `chk_transaksi_target` (CHECK (((pesanan_id IS NOT NULL) <> (booking_id IS NOT NULL)))); `fk_transaksi_admin` (FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE RESTRICT); `fk_transaksi_booking` (FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE RESTRICT); `transaksi_kode_key` (UNIQUE (kode)); `transaksi_pkey` (PRIMARY KEY (id))
+Constraint: `chk_transaksi_lunas_metode` (CHECK ((status <> 'LUNAS') OR (metode_bayar IS NOT NULL))); `chk_transaksi_metode` (CHECK ((metode_bayar IS NULL) OR (metode_bayar = ANY (ARRAY['TUNAI','TRANSFER'])))); `fk_transaksi_dicatat_oleh` (FOREIGN KEY (dicatat_oleh) REFERENCES users(id) ON DELETE RESTRICT); `chk_transaksi_berat_hanya_booking` (CHECK (((berat_kg IS NULL) OR (pesanan_id IS NULL)))); `chk_transaksi_berat_positif` (CHECK (((berat_kg IS NULL) OR (berat_kg > (0)::numeric)))); `chk_transaksi_target` (CHECK (((pesanan_id IS NOT NULL) <> (booking_id IS NOT NULL)))); `fk_transaksi_booking` (FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE RESTRICT); `transaksi_kode_key` (UNIQUE (kode)); `transaksi_pkey` (PRIMARY KEY (id))
 
 Index: `transaksi_kode_key`, `transaksi_pkey`, `ux_transaksi_booking`, `ux_transaksi_kode`, `ux_transaksi_pesanan`
 
@@ -196,3 +196,10 @@ Index parsial: `ux_transaksi_booking` → USING btree (booking_id) WHERE (bookin
 | enum_transaksi_metode_bayar | TUNAI, TRANSFER |
 | enum_transaksi_status | LUNAS, BELUM_LUNAS |
 | enum_users_role | CUSTOMER, ADMIN, KASIR |
+
+## Catatan RBAC versi 3 (transaksi & pembayaran)
+
+- `transaksi.dicatat_oleh` (dulu `admin_id`, di-*rename* lewat migration, bukan kolom baru) berisi id **KASIR** yang memicu pembuatan atau pelunasan transaksi.
+- `transaksi.metode_bayar` boleh NULL = "bayar nanti" (`BELUM_LUNAS`). CHECK `chk_transaksi_lunas_metode` mewajibkan metode saat `status = 'LUNAS'`; CHECK `chk_transaksi_metode` membatasi nilainya ke `TUNAI`/`TRANSFER`.
+- Transaksi dibuat **server** secara otomatis dan atomik: booking SESI saat `DISETUJUI -> BERLANGSUNG` (dibayar di muka), booking KILOAN saat `BERLANGSUNG -> SELESAI` (wajib `berat_kg`, total = berat x `kolam.harga`), pesanan saat status menjadi `SELESAI`. Tidak ada kolom/tabel baru.
+- `GET /api/laporan/pendapatan` mengembalikan `deretHarian` (semua hari pada rentang, hari kosong = 0) selain `totalPendapatan`/`perPeriode`; default 7 hari terakhir, maksimal 90 hari.
