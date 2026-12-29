@@ -71,7 +71,7 @@ beforeAll(async () => {
   bookingDua = await Booking.findByPk(bk2.body.data.id);
 
   pesanan = await Pesanan.create({
-    kode: 'PSN01', bookingId: booking.id, kolamId: kolam.id, userId: customer.id, totalHarga: 30000,
+    kode: 'PSN01', bookingId: booking.id, kolamId: kolam.id, userId: customer.id, nomorLapak: 1, totalHarga: 30000,
   });
 });
 

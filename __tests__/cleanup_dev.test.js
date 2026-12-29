@@ -63,10 +63,10 @@ beforeAll(async () => {
   });
 
   pesananB = await Pesanan.create({
-    kode: 'PSNB01', bookingId: bookingB.id, kolamId: kolamB.id, userId: customer.id, totalHarga: 10000,
+    kode: 'PSNB01', bookingId: bookingB.id, kolamId: kolamB.id, userId: customer.id, nomorLapak: 3, totalHarga: 10000,
   });
   await Pesanan.create({
-    kode: 'PSNA01', bookingId: bookingA.id, kolamId: kolamA.id, userId: customer.id, totalHarga: 20000,
+    kode: 'PSNA01', bookingId: bookingA.id, kolamId: kolamA.id, userId: customer.id, nomorLapak: 1, totalHarga: 20000,
   });
   await DetailPesanan.create({ pesananId: pesananB.id, produkKantinId: 1, jumlah: 1, hargaSatuan: 10000 });
   await Transaksi.create({

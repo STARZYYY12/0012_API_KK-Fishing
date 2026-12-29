@@ -96,7 +96,7 @@ describe('Pesanan: stok atomik + batal', () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
     const k = await mkKeranjang(customer.id, produk.id, 2);
     const before = await stok(produk.id);
-    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(create.status).toBe(201);
     expect(await stok(produk.id)).toBe(before - 2);
     const cancel = await request(app).patch(`/api/pesanan/${create.body.data.id}/cancel`).set(auth(tok.kasir));
@@ -107,7 +107,7 @@ describe('Pesanan: stok atomik + batal', () => {
   it('kasir cancel pesanan DIPROSES -> 400 (stok tidak berubah)', async () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
     const k = await mkKeranjang(customer.id, produk.id, 1);
-    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(create.status).toBe(201);
     await request(app).patch(`/api/pesanan/${create.body.data.id}/status`).set(auth(tok.kasir)).send({ status: 'DIPROSES' });
     const before = await stok(produk.id);
@@ -118,7 +118,7 @@ describe('Pesanan: stok atomik + batal', () => {
   it('customer cancel pesanan -> 403', async () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
     const k = await mkKeranjang(customer.id, produk.id, 1);
-    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(create.status).toBe(201);
     const res = await request(app).patch(`/api/pesanan/${create.body.data.id}/cancel`).set(auth(tok.customer));
     expect(res.status).toBe(403);
@@ -126,20 +126,20 @@ describe('Pesanan: stok atomik + batal', () => {
   it('pesan booking PENDING -> 400', async () => {
     const b = await mkBooking(customer.id, 'PENDING');
     const k = await mkKeranjang(customer.id, produk.id, 1);
-    const res = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const res = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(res.status).toBe(400);
   });
   it('pesan booking DISETUJUI -> 201', async () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
     const k = await mkKeranjang(customer.id, produk.id, 1);
-    const res = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const res = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(res.status).toBe(201);
   });
   it('stok tidak cukup -> 400 dan stok tidak berubah', async () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
     const k = await mkKeranjang(customer.id, produkKecil.id, 5); // stok hanya 1
     const before = await stok(produkKecil.id);
-    const res = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const res = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(res.status).toBe(400);
     expect(await stok(produkKecil.id)).toBe(before);
   });
@@ -182,7 +182,7 @@ describe('Batalkan pesanan: hanya KASIR', () => {
   it('admin batalkan pesanan -> 403, status & stok tidak berubah', async () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
     const k = await mkKeranjang(customer.id, produk.id, 2);
-    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(create.status).toBe(201);
     const sebelum = await stok(produk.id);
     const res = await request(app).patch(`/api/pesanan/${create.body.data.id}/cancel`).set(auth(tok.admin));
@@ -194,7 +194,7 @@ describe('Batalkan pesanan: hanya KASIR', () => {
   it('customer batalkan pesanan -> 403', async () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
     const k = await mkKeranjang(customer.id, produk.id, 1);
-    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(create.status).toBe(201);
     const res = await request(app).patch(`/api/pesanan/${create.body.data.id}/cancel`).set(auth(tok.customer));
     expect(res.status).toBe(403);
@@ -202,7 +202,7 @@ describe('Batalkan pesanan: hanya KASIR', () => {
   it('kasir batalkan pesanan PENDING -> 200', async () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
     const k = await mkKeranjang(customer.id, produk.id, 1);
-    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, itemIds: [k.id] });
+    const create = await request(app).post('/api/pesanan/from-cart').set(auth(tok.customer)).send({ bookingId: b.id, kolamId: kolam.id, nomorLapak: 1, itemIds: [k.id] });
     expect(create.status).toBe(201);
     const res = await request(app).patch(`/api/pesanan/${create.body.data.id}/cancel`).set(auth(tok.kasir));
     expect(res.status).toBe(200);

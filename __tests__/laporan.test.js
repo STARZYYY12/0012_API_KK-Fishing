@@ -86,8 +86,8 @@ beforeAll(async () => {
   // lunas hari ini (untuk dashboard)
   await buatTransaksi({ total: 40000, metode: 'TUNAI', status: 'LUNAS', dibayarPada: new Date(), bookingId: bookingIds[5] });
 
-  await Pesanan.create({ bookingId: bookingIds[2], kolamId: kolam.id, userId: customer.id, totalHarga: 20000, status: 'PENDING' });
-  await Pesanan.create({ bookingId: bookingIds[3], kolamId: kolam.id, userId: customer.id, totalHarga: 20000, status: 'SELESAI' });
+  await Pesanan.create({ bookingId: bookingIds[2], kolamId: kolam.id, userId: customer.id, nomorLapak: 2, totalHarga: 20000, status: 'PENDING' });
+  await Pesanan.create({ bookingId: bookingIds[3], kolamId: kolam.id, userId: customer.id, nomorLapak: 3, totalHarga: 20000, status: 'SELESAI' });
 
   tok = {
     admin: await login('admin.lap@test.local'),

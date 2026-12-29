@@ -207,6 +207,14 @@ async function cek(nama, method, path, opsi = {}, harap = 200, validasi) {
   await cek('Customer lihat booking sendiri', 'GET', '/bookings', { token: customerToken }, 200,
     (r) => Array.isArray(r.json.data) && r.json.data.length >= 2);
   await cek('Admin lihat semua booking', 'GET', '/bookings', { token: adminToken }, 200);
+  await cek('Admin cari booking berdasarkan kode', 'GET', '/bookings?search=KF', { token: adminToken }, 200,
+    (r) => Array.isArray(r.json.data));
+  await cek('Admin filter booking berdasarkan status', 'GET', '/bookings?status=PENDING', { token: adminToken }, 200,
+    (r) => r.json.data.every((b) => b.status === 'PENDING'));
+  await cek('Filter status booking tidak valid 400', 'GET', '/bookings?status=LUNAS', { token: adminToken }, 400);
+  await cek('Filter tanggal booking tidak valid 400', 'GET', '/bookings?tanggal=31-12-2026', { token: adminToken }, 400);
+  await cek('Customer cari booking miliknya', 'GET', '/bookings?search=KF', { token: customerToken }, 200,
+    (r) => r.json.data.every((b) => b.userId === loginCust.json.data.user.id));
   await cek('Kasir tidak boleh ubah status booking 403', 'PATCH', `/bookings/${bookingSesiId}/status`, {
     token: kasirToken, body: { status: 'DISETUJUI' },
   }, 403);
@@ -274,9 +282,16 @@ async function cek(nama, method, path, opsi = {}, harap = 200, validasi) {
   const itemIds = (isiKeranjang.json.data || []).map((i) => i.id);
 
   // ---------- PESANAN ----------
-  const pesanan = await cek('Customer buat pesanan dari keranjang (booking DISETUJUI)', 'POST', '/pesanan/from-cart', {
-    token: customerToken, body: { bookingId: bookingSesiId, kolamId: kolamUjiId, itemIds },
-  }, 201, (r) => !!r.json.data && Number(r.json.data.totalHarga) > 0);
+  await cek('Pesanan tanpa nomorLapak ditolak 400', 'POST', '/pesanan/from-cart', {
+    token: customerToken, body: { bookingId: bookingSesiId, itemIds },
+  }, 400);
+  await cek('Pesanan nomorLapak di luar kapasitas ditolak 400', 'POST', '/pesanan/from-cart', {
+    token: customerToken, body: { bookingId: bookingSesiId, nomorLapak: 999, itemIds },
+  }, 400);
+  const pesanan = await cek('Customer buat pesanan dari keranjang (nomorLapak 1)', 'POST', '/pesanan/from-cart', {
+    token: customerToken, body: { bookingId: bookingSesiId, nomorLapak: 1, itemIds },
+  }, 201, (r) => !!r.json.data && Number(r.json.data.totalHarga) > 0 && r.json.data.nomorLapak === 1
+      && r.json.data.kolamId === kolamUjiId);
   pesananId = pesanan.json && pesanan.json.data && pesanan.json.data.id;
   await cek('Kasir lihat pesanan masuk', 'GET', '/pesanan', { token: kasirToken }, 200);
   await cek('Customer tidak bisa lihat semua pesanan 403', 'GET', '/pesanan?semua=1', { token: customerToken }, [200, 403]);
@@ -286,9 +301,18 @@ async function cek(nama, method, path, opsi = {}, harap = 200, validasi) {
     token: adminToken, body: { bookingId: bookingSesiId, metodeBayar: 'TUNAI' },
   }, [201, 400], (r) => !r.json.data || Number(r.json.data.totalBayar) === 55000);
   const trxId = trx.json && trx.json.data && trx.json.data.id;
-  const trxKiloan = await cek('Admin catat transaksi booking KILOAN (total 0 diizinkan)', 'POST', '/transaksi', {
+  await cek('Transaksi KILOAN tanpa berat ditolak 400', 'POST', '/transaksi', {
     token: adminToken, body: { bookingId: bookingKiloanId, metodeBayar: 'TUNAI' },
-  }, [201, 400], (r) => !r.json.data || Number(r.json.data.totalBayar) === 0);
+  }, 400);
+  await cek('Transaksi KILOAN berat 0 ditolak 400', 'POST', '/transaksi', {
+    token: adminToken, body: { bookingId: bookingKiloanId, metodeBayar: 'TUNAI', beratKg: 0 },
+  }, 400);
+  await cek('Transaksi SESI dengan berat ditolak 400', 'POST', '/transaksi', {
+    token: adminToken, body: { bookingId: bookingSesiId, metodeBayar: 'TUNAI', beratKg: 2 },
+  }, 400);
+  const trxKiloan = await cek('Admin catat transaksi KILOAN 2 kg (Rp35.000/kg = Rp70.000)', 'POST', '/transaksi', {
+    token: adminToken, body: { bookingId: bookingKiloanId, metodeBayar: 'TUNAI', beratKg: 2 },
+  }, 201, (r) => Number(r.json.data.beratKg) === 2 && Number(r.json.data.totalBayar) === 70000);
   const trxKiloanId = trxKiloan.json && trxKiloan.json.data && trxKiloan.json.data.id;
 
   if (trxId) {
@@ -359,8 +383,13 @@ async function cek(nama, method, path, opsi = {}, harap = 200, validasi) {
   await cek('Refresh token setelah logout 401', 'POST', '/auth/refresh', { body: { refreshToken: refreshAktif } }, 401);
   await cek('Route tidak dikenal dibalas 404 (bukan 403)', 'GET', '/tidak-ada-route', { token: customerToken }, 404);
 
+  // ---------- ATURAN HAPUS KOLAM (REQ-KOL-4) ----------
+  await cek('Hapus kolam ditolak 409 selama booking aktif', 'DELETE', `/kolam/${kolamUjiId}`, { token: adminToken }, 409);
+
   // ---------- PEMBERSIHAN DATA UJI ----------
   await cek('Admin hapus produk uji', 'DELETE', `/produk/${produkId}`, { token: adminToken }, [200, 204]);
+  // Booking dibatalkan dulu (admin boleh membatalkan PENDING/DISETUJUI) supaya kolam bisa dihapus.
+  await cek('Admin batalkan booking SESI', 'PATCH', `/bookings/${bookingSesiId}/cancel`, { token: adminToken }, 200);
   await cek('Admin hapus kolam uji', 'DELETE', `/kolam/${kolamUjiId}`, { token: adminToken }, [200, 204]);
 
   // ---------- RINGKASAN ----------

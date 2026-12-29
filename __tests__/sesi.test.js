@@ -265,15 +265,16 @@ describe('Booking kolam KILOAN (jam operasional 08:00-23:00)', () => {
     expect(res.status).toBe(400);
   });
 
-  it('transaksi booking kiloan tetap bisa dicatat walau total sewa 0', async () => {
+  it('transaksi booking kiloan dihitung dari berat x harga per kg', async () => {
     const booking = await request(app).post('/api/bookings').set(auth(tok.customer))
       .send({ kolamId: kolamKiloan.id, tanggal: '2027-01-04', jamMulai: '15:00' });
     expect(booking.status).toBe(201);
 
     const res = await request(app).post('/api/transaksi').set(auth(tok.admin))
-      .send({ bookingId: booking.body.data.id, metodeBayar: 'TUNAI' });
+      .send({ bookingId: booking.body.data.id, metodeBayar: 'TUNAI', beratKg: 2 });
     expect(res.status).toBe(201);
-    expect(Number(res.body.data.totalBayar)).toBe(0);
+    expect(Number(res.body.data.beratKg)).toBe(2);
+    expect(Number(res.body.data.totalBayar)).toBe(2 * Number(kolamKiloan.harga));
   });
 
   it('transaksi untuk kolam SESI tanpa total tetap ditolak 400', async () => {

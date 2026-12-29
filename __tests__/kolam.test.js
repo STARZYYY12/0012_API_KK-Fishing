@@ -176,4 +176,47 @@ describe('Detail kolam (admin)', () => {
       .send({ harga: 1000 });
     expect(res.status).toBe(404);
   });
+
+  // REQ-KOL-4: hapus kolam ditolak selama masih ada booking aktif.
+  it('hapus kolam ditolak 409 bila masih ada booking aktif', async () => {
+    const Booking = require('../models/booking');
+    const customer = await User.findOne({ where: { role: 'CUSTOMER' } });
+    const kolam = await Kolam.create({ kode: 'KDEL', nama: 'Kolam Untuk Hapus', kapasitas: 5, harga: 30000, durasiJam: 1, sistem: 'SESI' });
+    const booking = await Booking.create({
+      userId: customer.id, kolamId: kolam.id, tanggal: '2026-12-31',
+      jamMulai: '14:00:00', jamSelesai: '17:00:00', totalHarga: 30000, status: 'DISETUJUI',
+    });
+
+    const ditolak = await request(app).delete(`/api/kolam/${kolam.id}`).set(auth(tok.admin));
+    expect(ditolak.status).toBe(409);
+    expect(ditolak.body.message).toMatch(/booking aktif/i);
+    expect(await Kolam.count({ where: { id: kolam.id } })).toBe(1);
+
+    // Setelah booking selesai, kolam boleh dihapus.
+    await booking.update({ status: 'SELESAI' });
+    const hapus = await request(app).delete(`/api/kolam/${kolam.id}`).set(auth(tok.admin));
+    expect(hapus.status).toBe(200);
+    expect(await Kolam.count({ where: { id: kolam.id } })).toBe(0);
+  });
+
+  // REQ-KOL-5: pencarian nama/jenis ikan dan filter status.
+  it('cari kolam berdasarkan nama/jenis ikan dan filter status', async () => {
+    await Kolam.create({ kode: 'KSRC', nama: 'Kolam Patin Src', jenisIkan: 'Patin', kapasitas: 5, harga: 20000, durasiJam: 1, sistem: 'SESI', status: 'TERSEDIA' });
+    await Kolam.create({ kode: 'KSRC2', nama: 'Kolam Tutup Src', jenisIkan: 'Nila', kapasitas: 5, harga: 20000, durasiJam: 1, sistem: 'SESI', status: 'TERPAKAI' });
+
+    const perNama = await request(app).get('/api/kolam?search=Patin');
+    expect(perNama.status).toBe(200);
+    expect(perNama.body.data.length).toBe(1);
+    expect(perNama.body.data[0].jenisIkan).toBe('Patin');
+
+    const perJenis = await request(app).get('/api/kolam?search=nila');
+    expect(perJenis.status).toBe(200);
+    expect(perJenis.body.data.some((k) => k.nama.includes('Kolam Tutup Src'))).toBe(true);
+
+    const perStatus = await request(app).get('/api/kolam?status=TERPAKAI');
+    expect(perStatus.status).toBe(200);
+    expect(perStatus.body.data.every((k) => k.status === 'TERPAKAI')).toBe(true);
+
+    expect((await request(app).get('/api/kolam?status=NGARANG')).status).toBe(400);
+  });
 });
