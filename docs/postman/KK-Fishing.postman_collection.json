@@ -1,0 +1,3021 @@
+{
+  "info": {
+    "name": "KK Fishing API — Fase 5 (uji menyeluruh)",
+    "description": "Koleksi Postman untuk seluruh endpoint KK Fishing.\n\nUrutan pakai: 00 Health -> 01 Auth (mengisi token) -> folder berikutnya.\nEnvironment wajib diisi dari backend/.env: adminEmail, adminPassword, kasirEmail, kasirPassword.\nEndpoint non-publik memakai header Authorization: Bearer <token>.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "kasirToken",
+      "value": ""
+    },
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "refreshCustomer",
+      "value": ""
+    },
+    {
+      "key": "adminRefresh",
+      "value": ""
+    },
+    {
+      "key": "kolamId",
+      "value": ""
+    },
+    {
+      "key": "kiloanId",
+      "value": ""
+    },
+    {
+      "key": "sesiId",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "bookingKiloanId",
+      "value": ""
+    },
+    {
+      "key": "kategoriId",
+      "value": ""
+    },
+    {
+      "key": "produkId",
+      "value": ""
+    },
+    {
+      "key": "keranjangItemId",
+      "value": ""
+    },
+    {
+      "key": "pesananId",
+      "value": ""
+    },
+    {
+      "key": "transaksiId",
+      "value": ""
+    },
+    {
+      "key": "staffId",
+      "value": ""
+    },
+    {
+      "key": "emailCustomer",
+      "value": "customer.postman@kkfishing.com"
+    },
+    {
+      "key": "tanggalUji",
+      "value": "2026-12-31"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Health",
+      "description": "",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Auth (jalankan dulu: mengisi token)",
+      "description": "",
+      "item": [
+        {
+          "name": "Register customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Selalu membuat CUSTOMER.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Customer Postman\",\n  \"email\": \"{{emailCustomer}}\",\n  \"password\": \"rahasia123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('customerToken', pm.response.json().data.accessToken); } catch (e) { console.log('gagal menyimpan customerToken', e); }",
+                  "try { pm.collectionVariables.set('refreshCustomer', pm.response.json().data.refreshToken); } catch (e) { console.log('gagal menyimpan refreshCustomer', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('adminToken', pm.response.json().data.accessToken); } catch (e) { console.log('gagal menyimpan adminToken', e); }",
+                  "try { pm.collectionVariables.set('adminRefresh', pm.response.json().data.refreshToken); } catch (e) { console.log('gagal menyimpan adminRefresh', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login KASIR",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{kasirEmail}}\",\n  \"password\": \"{{kasirPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('kasirToken', pm.response.json().data.accessToken); } catch (e) { console.log('gagal menyimpan kasirToken', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login CUSTOMER",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{emailCustomer}}\",\n  \"password\": \"rahasia123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('customerToken', pm.response.json().data.accessToken); } catch (e) { console.log('gagal menyimpan customerToken', e); }",
+                  "try { pm.collectionVariables.set('refreshCustomer', pm.response.json().data.refreshToken); } catch (e) { console.log('gagal menyimpan refreshCustomer', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshCustomer}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('customerToken', pm.response.json().data.accessToken); } catch (e) { console.log('gagal menyimpan customerToken', e); }",
+                  "try { pm.collectionVariables.set('refreshCustomer', pm.response.json().data.refreshToken); } catch (e) { console.log('gagal menyimpan refreshCustomer', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout (cabut refresh token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshCustomer}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200-200', () => pm.expect(pm.response.code).to.be.within(200, 200));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login password salah (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"salah12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401-401', () => pm.expect(pm.response.code).to.be.within(401, 401));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Profil",
+      "description": "",
+      "item": [
+        {
+          "name": "Profil sendiri",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah nama sendiri",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Customer Postman 2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Kolam",
+      "description": "",
+      "item": [
+        {
+          "name": "Daftar kolam (publik)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kolam",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('kiloanId', pm.response.json().data.find(k => k.sistem === 'KILOAN').id); } catch (e) { console.log('gagal menyimpan kiloanId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cari kolam",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kolam?search=Lele",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam?search=Lele"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detail kolam",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kolamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kolamId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah kolam (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kolam",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Kolam Postman\",\n  \"jenisIkan\": \"Nila\",\n  \"kapasitas\": 10,\n  \"harga\": 50000,\n  \"durasiJam\": 2,\n  \"sistem\": \"SESI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('kolamId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan kolamId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah kolam (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kolamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kolamId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"harga\": 60000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus kolam (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kolamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kolamId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah kolam sebagai customer (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kolam",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"X\",\n  \"kapasitas\": 5,\n  \"harga\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Sesi & Ketersediaan",
+      "description": "",
+      "item": [
+        {
+          "name": "Tambah sesi (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kolamId}}/sesi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kolamId}}",
+                "sesi"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Sesi 1\",\n  \"jamMulai\": \"14:00\",\n  \"jamSelesai\": \"17:00\",\n  \"kuota\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('sesiId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan sesiId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar sesi kolam (publik)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kolamId}}/sesi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kolamId}}",
+                "sesi"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ketersediaan SESI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kolamId}}/ketersediaan?tanggal={{tanggalUji}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kolamId}}",
+                "ketersediaan?tanggal={{tanggalUji}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ketersediaan KILOAN",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kiloanId}}/ketersediaan?tanggal={{tanggalUji}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kiloanId}}",
+                "ketersediaan?tanggal={{tanggalUji}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah sesi (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kolamId}}/sesi/{{sesiId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kolamId}}",
+                "sesi",
+                "{{sesiId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Sesi 1\",\n  \"jamMulai\": \"13:00\",\n  \"jamSelesai\": \"16:00\",\n  \"kuota\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sesi tumpang tindih (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kolam/{{kolamId}}/sesi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kolam",
+                "{{kolamId}}",
+                "sesi"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Bentrok\",\n  \"jamMulai\": \"15:00\",\n  \"jamSelesai\": \"17:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400-400', () => pm.expect(pm.response.code).to.be.within(400, 400));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Booking",
+      "description": "",
+      "item": [
+        {
+          "name": "Booking SESI (CUSTOMER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kolamId\": \"{{kolamId}}\",\n  \"tanggal\": \"{{tanggalUji}}\",\n  \"sesiId\": \"{{sesiId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('bookingId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan bookingId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Booking KILOAN tanpa jam (CUSTOMER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kolamId\": \"{{kiloanId}}\",\n  \"tanggal\": \"{{tanggalUji}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('bookingKiloanId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan bookingKiloanId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Booking ganda sesi sama (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kolamId\": \"{{kolamId}}\",\n  \"tanggal\": \"{{tanggalUji}}\",\n  \"sesiId\": \"{{sesiId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400-400', () => pm.expect(pm.response.code).to.be.within(400, 400));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Booking tanggal lampau (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kolamId\": \"{{kolamId}}\",\n  \"tanggal\": \"2020-01-01\",\n  \"sesiId\": \"{{sesiId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400-400', () => pm.expect(pm.response.code).to.be.within(400, 400));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar booking customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar semua booking (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setujui booking (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/{{bookingId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                "{{bookingId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DISETUJUI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lompat status booking (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/{{bookingId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                "{{bookingId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SELESAI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400-400', () => pm.expect(pm.response.code).to.be.within(400, 400));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kasir ubah status booking (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/{{bookingId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                "{{bookingId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DISETUJUI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Kategori",
+      "description": "",
+      "item": [
+        {
+          "name": "Daftar kategori",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kategori",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kategori"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah kategori (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kategori",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kategori"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Makanan Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('kategoriId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan kategoriId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah kategori (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kategori/{{kategoriId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kategori",
+                "{{kategoriId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Makanan Postman 2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Produk",
+      "description": "",
+      "item": [
+        {
+          "name": "Daftar produk",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produk"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cari produk",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produk?search=Nasi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produk?search=Nasi"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah produk (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produk"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kategoriId\": \"{{kategoriId}}\",\n  \"nama\": \"Nasi Postman\",\n  \"harga\": 12000,\n  \"stok\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('produkId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan produkId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah produk (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produk/{{produkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produk",
+                "{{produkId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"harga\": 13000,\n  \"stok\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus produk (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produk/{{produkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produk",
+                "{{produkId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah produk sebagai customer (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produk"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kategoriId\": \"{{kategoriId}}\",\n  \"nama\": \"X\",\n  \"harga\": 1000,\n  \"stok\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Keranjang",
+      "description": "",
+      "item": [
+        {
+          "name": "Keranjang tanpa token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/keranjang",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keranjang"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401-401', () => pm.expect(pm.response.code).to.be.within(401, 401));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Keranjang admin (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keranjang",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keranjang"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah item keranjang (CUSTOMER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keranjang",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keranjang"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produkKantinId\": \"{{produkId}}\",\n  \"jumlah\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('keranjangItemId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan keranjangItemId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lihat keranjang sendiri",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keranjang",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keranjang"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah jumlah item",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keranjang/{{keranjangItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keranjang",
+                "{{keranjangItemId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jumlah\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus item keranjang",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keranjang/{{keranjangItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keranjang",
+                "{{keranjangItemId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Pesanan",
+      "description": "",
+      "item": [
+        {
+          "name": "Buat pesanan dari keranjang (CUSTOMER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan/from-cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pesanan",
+                "from-cart"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"kolamId\": \"{{kolamId}}\",\n  \"itemIds\": [\n    \"{{keranjangItemId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('pesananId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan pesananId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar pesanan kasir",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pesanan"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah status pesanan (KASIR)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan/{{pesananId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pesanan",
+                "{{pesananId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DITERIMA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar pesanan customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pesanan"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 Transaksi",
+      "description": "",
+      "item": [
+        {
+          "name": "Catat transaksi booking SESI (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transaksi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transaksi"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"metodeBayar\": \"TUNAI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('transaksiId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan transaksiId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Catat transaksi booking KILOAN (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transaksi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transaksi"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingKiloanId}}\",\n  \"metodeBayar\": \"TRANSFER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tandai LUNAS (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transaksi/{{transaksiId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transaksi",
+                "{{transaksiId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"LUNAS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mundurkan LUNAS (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transaksi/{{transaksiId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transaksi",
+                "{{transaksiId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"BELUM_LUNAS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400-400', () => pm.expect(pm.response.code).to.be.within(400, 400));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar transaksi (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transaksi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transaksi"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer catat transaksi (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transaksi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transaksi"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"metodeBayar\": \"TUNAI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 Dashboard & Laporan",
+      "description": "",
+      "item": [
+        {
+          "name": "Dashboard (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ringkasan laporan (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/laporan/ringkasan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "laporan",
+                "ringkasan"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pendapatan per hari (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/laporan/pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=hari",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "laporan",
+                "pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=hari"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pendapatan per bulan (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/laporan/pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=bulan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "laporan",
+                "pendapatan?dari=2026-01-01&sampai=2026-12-31&grup=bulan"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard kasir (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 Akun Staf & Customer",
+      "description": "",
+      "item": [
+        {
+          "name": "Tambah akun staf (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kasir Postman\",\n  \"email\": \"kasir.postman@kkfishing.com\",\n  \"password\": \"rahasia123\",\n  \"role\": \"KASIR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "try { pm.collectionVariables.set('staffId', pm.response.json().data.id); } catch (e) { console.log('gagal menyimpan staffId', e); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cari akun staf (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users?search=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users?search=Postman"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nonaktifkan staf (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{staffId}}/nonaktifkan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{staffId}}",
+                "nonaktifkan"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aktifkan staf (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{staffId}}/aktifkan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{staffId}}",
+                "aktifkan"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar customer (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customers?search=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customers?search=Postman"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('berhasil (2xx)', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Akun staf oleh kasir (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{kasirToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403-403', () => pm.expect(pm.response.code).to.be.within(403, 403));",
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

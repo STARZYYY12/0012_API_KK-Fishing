@@ -38,7 +38,8 @@ Server berjalan di `http://localhost:3000`.
 | GET | `/api/health` | Cek server + DB | — |
 | POST | `/api/auth/register` | Registrasi customer | — |
 | POST | `/api/auth/login` | Login | — |
-| POST | `/api/auth/refresh` | Refresh access token | — |
+| POST | `/api/auth/refresh` | Refresh access token (token lama diputar/dihapus) | — |
+| POST | `/api/auth/logout` | Cabut refresh token milik pengguna yang login | Bearer |
 | GET | `/api/profile` | Profil user | Bearer |
 | GET | `/api/kolam` | Daftar kolam | — |
 | POST | `/api/kolam` | Tambah kolam (harga, durasi, sistem SESI/KILOAN) | Bearer ADMIN |
@@ -50,15 +51,17 @@ Server berjalan di `http://localhost:3000`.
 | PUT | `/api/kolam/:kolamId/sesi/:id` | Ubah jam / nama / aktif sesi | Bearer ADMIN |
 | DELETE | `/api/kolam/:kolamId/sesi/:id` | Hapus sesi | Bearer ADMIN |
 | GET | `/api/bookings` | Daftar booking | Bearer |
-| POST | `/api/bookings` | Buat booking (`total_harga` dihitung server = tarif kolam x durasi) | Bearer |
-| PATCH | `/api/bookings/:id/status` | Update status booking | Bearer ADMIN |
+| POST | `/api/bookings` | Buat booking (`total_harga` dihitung server: SESI = tarif per sesi, KILOAN = 0) | Bearer |
+| PATCH | `/api/bookings/:id/status` | Update status booking (alur dijaga: PENDING → DISETUJUI → BERLANGSUNG → SELESAI; PENDING/DISETUJUI → DIBATALKAN) | Bearer ADMIN |
 | PATCH | `/api/bookings/:id/cancel` | Batalkan booking (role: customer=PENDING, admin=PENDING/DISETUJUI, kasir=403) | Bearer ADMIN/CUSTOMER |
 | GET | `/api/kategori` | Daftar kategori kantin | — |
 | POST | `/api/kategori` | Tambah kategori | Bearer ADMIN |
 | GET | `/api/produk` | Daftar produk kantin | — |
 | POST | `/api/produk` | Tambah produk | Bearer ADMIN |
-| GET | `/api/keranjang` | Lihat keranjang | — |
-| POST | `/api/keranjang` | Tambah ke keranjang | — |
+| GET | `/api/keranjang` | Lihat keranjang **milik sendiri** (user dari token) | Bearer CUSTOMER |
+| POST | `/api/keranjang` | Tambah ke keranjang (stok dicek) | Bearer CUSTOMER |
+| PATCH | `/api/keranjang/:id` | Ubah jumlah item milik sendiri | Bearer CUSTOMER |
+| DELETE | `/api/keranjang/:id` | Hapus item milik sendiri | Bearer CUSTOMER |
 | GET | `/api/pesanan` | Daftar pesanan | Bearer |
 | POST | `/api/pesanan/from-cart` | Buat pesanan dari keranjang (stok terkurangi atomik) | Bearer |
 | PATCH | `/api/pesanan/:id/status` | Update status pesanan | Bearer ADMIN/KASIR |
@@ -145,10 +148,38 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 | 26 | Sistem kolam SESI/KILOAN + jadwal sesi mancing yang ditentukan admin (`sesi_kolam`) + aturan booking per sesi (183 tes) | ✅ |
 | 27 | Jam operasional kolam KILOAN (`jam_buka`/`jam_tutup`), aturan waktu booking WIB, kuota sesi + endpoint ketersediaan, seed kredensial dari `.env` (208 tes) | ✅ |
 | 28 | Data usaha final: harga SESI **per sesi** (Rp100.000, total booking = kolam.harga), seed canonical 2 kolam, skrip `npm run dev:cleanup` untuk KF002 (211 tes) | ✅ |
+| 29 | Fase 5 — uji menyeluruh: smoke test HTTP 90 pemeriksaan (90 PASS), 4 cacat diperbaiki (logout mencabut refresh token, alur status booking, keranjang wajib login + milik sendiri, route tak dikenal 404), koleksi Postman 68 request, final audit (229 tes) | ✅ |
+
+## Pengujian Menyeluruh (Fase 5)
+
+Dua lapis pengujian, keduanya dijalankan sungguhan (bukan simulasi):
+
+**A. Automated (Jest + supertest, database `kk_fishing_test`)**
+
+```bash
+npm test
+```
+Keluaran terakhir: **15 suite, 229 tes lulus** (211 tes Fase 1–4 + 18 tes Fase 5).
+
+**B. Smoke test HTTP nyata (server hidup + DB terpisah)**
+
+```bash
+# terminal 1 (backend, DB tes)
+DB_NAME=kk_fishing_test PORT=3005 node server.js
+# terminal 2
+DB_NAME=kk_fishing_test node scripts/seed-dev.js
+BASE_URL=http://localhost:3005/api node scripts/smoke-fase5.js
+```
+Keluaran terakhir: **90 pemeriksaan, 90 PASS, 0 FAIL** — mencakup auth/refresh/logout, CRUDS kolam + sesi + ketersediaan, booking SESI & KILOAN (termasuk penolakan), kategori, produk + upload foto, keranjang, pesanan dari keranjang, transaksi (+status LUNAS & penolakan mundur), dashboard & laporan, akun staf & customer, file statis, dan matriks role (401 tanpa token, 403 role salah).
+
+**C. Koleksi Postman** — `docs/postman/KK-Fishing.postman_collection.json` (13 folder, 68 request) + `docs/postman/KK-Fishing.postman_environment.json`.
+Impor kedua file di Postman → pilih environment "KK Fishing — lokal" → isi `adminEmail/adminPassword/kasirEmail/kasirPassword` dari `.env` → jalankan folder 00 → 01 (mengisi token otomatis) → folder lainnya.
+Kredensial tidak ditulis di koleksi/environment (variabel dikosongkan) sesuai SEC-2.
 
 ## Catatan
 
 - `kode` (KF001, KP001, dll) terpisah dari auto-increment `id`.
+- Fase 5 memperbaiki 4 cacat hasil uji menyeluruh: (1) `POST /api/auth/logout` belum ada sehingga refresh token tidak tercabut (REQ-AUTH-7); (2) `PATCH /api/bookings/:id/status` menerima lompatan status apa pun (REQ-BKG-9); (3) `/api/keranjang` tanpa auth dan `userId` diambil dari body sehingga keranjang semua user terbaca (SEC-3/RBAC-4); (4) `routes/laporan.js` memasang guard `router.use` di `/api` sehingga path tak dikenal dibalas 403, bukan 404 (SRS 4.4).
 - Token Access: 15 menit. Refresh Token: 7 hari.
 - Role: CUSTOMER, ADMIN, KASIR. Tulis kolam/produk/kategori: **Admin saja** (kasir 403).
 - Status booking: PENDING → DISETUJUI → BERLANGSUNG → SELESAI / DIBATALKAN.
