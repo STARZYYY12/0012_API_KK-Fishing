@@ -149,7 +149,7 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 | 27 | Jam operasional kolam KILOAN (`jam_buka`/`jam_tutup`), aturan waktu booking WIB, kuota sesi + endpoint ketersediaan, seed kredensial dari `.env` (208 tes) | ✅ |
 | 28 | Data usaha final: harga SESI **per sesi** (Rp100.000, total booking = kolam.harga), seed canonical 2 kolam, skrip `npm run dev:cleanup` untuk KF002 (211 tes) | ✅ |
 | 29 | Fase 5 — uji menyeluruh: smoke test HTTP 90 pemeriksaan (90 PASS), 4 cacat diperbaiki (logout mencabut refresh token, alur status booking, keranjang wajib login + milik sendiri, route tak dikenal 404), koleksi Postman 68 request, final audit (229 tes) | ✅ |
-| 30 | Review Fase 5 — transaksi KILOAN berbasis `berat_kg` (+ trigger DB), pencarian/filter booking, `pesanan.nomor_lapak` wajib, SEC-5 pesan 500 generik, pencarian kolam/kategori/produk, hapus kolam 409 & produk nonaktif, matriks CRUDS 5 fitur (271 tes, smoke 102, Postman 73) | ✅ |
+| 30 | Review Fase 5 — transaksi KILOAN berbasis `berat_kg` (+ trigger DB), pencarian/filter booking, `pesanan.nomor_lapak` wajib, SEC-5 pesan 500 generik, pencarian kolam/kategori/produk, hapus kolam 409 & produk nonaktif, matriks CRUDS 5 fitur (271 tes, smoke 103, Postman 73) | ✅ |
 
 ## Pengujian Menyeluruh (Fase 5)
 
@@ -171,7 +171,7 @@ DB_NAME=kk_fishing_test PORT=3005 node server.js
 DB_NAME=kk_fishing_test node scripts/seed-dev.js
 BASE_URL=http://localhost:3005/api node scripts/smoke-fase5.js
 ```
-Keluaran terakhir: **102 pemeriksaan, 102 PASS, 0 FAIL** — mencakup auth/refresh/logout, CRUDS kolam + sesi + ketersediaan, booking SESI & KILOAN (termasuk penolakan), kategori, produk + upload foto, keranjang, pesanan dari keranjang, transaksi (+status LUNAS & penolakan mundur), dashboard & laporan, akun staf & customer, file statis, dan matriks role (401 tanpa token, 403 role salah).
+Keluaran terakhir: **103 pemeriksaan, 103 PASS, 0 FAIL** — mencakup auth/refresh/logout, CRUDS kolam + sesi + ketersediaan, booking SESI & KILOAN (termasuk penolakan), kategori, produk + upload foto, keranjang, pesanan dari keranjang, transaksi (+status LUNAS & penolakan mundur), dashboard & laporan, akun staf & customer, file statis, dan matriks role (401 tanpa token, 403 role salah).
 
 **C. Koleksi Postman** — `docs/postman/KK-Fishing.postman_collection.json` (13 folder, 73 request) + `docs/postman/KK-Fishing.postman_environment.json`.
 Impor kedua file di Postman → pilih environment "KK Fishing — lokal" → isi `adminEmail/adminPassword/kasirEmail/kasirPassword` dari `.env` → jalankan folder 00 → 01 (mengisi token otomatis) → folder lainnya.

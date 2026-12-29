@@ -104,8 +104,8 @@ Time:        55 s
 `npm run smoke:fase5` (server hidup, DB tes, HTTP nyata):
 
 ```
-Total pemeriksaan: 102
-PASS: 102
+Total pemeriksaan: 103
+PASS: 103
 FAIL: 0
 ```
 
@@ -189,6 +189,6 @@ Cara uji manual (diperlukan build + emulator):
 
 ## Status Final
 
-- Backend: Fase 1–5 selesai — `npm test` **17 suite / 271 tes lulus**, smoke HTTP **102/102 PASS**, Postman **73 request**, matriks CRUDS 5 fitur terisi penuh.
+- Backend: Fase 1–5 selesai — `npm test` **17 suite / 271 tes lulus**, smoke HTTP **103/103 PASS**, Postman **73 request**, matriks CRUDS 5 fitur terisi penuh.
 - Android: kode lengkap untuk seluruh fase, **BELUM DIBUILD**; checklist uji manual di `KK-Fishing-Android/README.md`.
 - Commit masih lokal (pemilik yang push).

@@ -294,7 +294,12 @@ async function cek(nama, method, path, opsi = {}, harap = 200, validasi) {
       && r.json.data.kolamId === kolamUjiId);
   pesananId = pesanan.json && pesanan.json.data && pesanan.json.data.id;
   await cek('Kasir lihat pesanan masuk', 'GET', '/pesanan', { token: kasirToken }, 200);
-  await cek('Customer tidak bisa lihat semua pesanan 403', 'GET', '/pesanan?semua=1', { token: customerToken }, [200, 403]);
+  // SRS 4.3: customer boleh GET /api/pesanan, tetapi hasilnya HANYA miliknya.
+  await cek('Customer lihat pesanan: hanya miliknya', 'GET', '/pesanan', { token: customerToken }, 200,
+    (r) => Array.isArray(r.json.data) && r.json.data.every((p) => p.userId === loginCust.json.data.user.id));
+  await cek('Pesanan tanpa item keranjang ditolak 400', 'POST', '/pesanan/from-cart', {
+    token: customerToken, body: { bookingId: bookingKiloanId, nomorLapak: 1, itemIds: [] },
+  }, [400, 403]);
 
   // ---------- TRANSAKSI ----------
   const trx = await cek('Admin catat transaksi booking SESI', 'POST', '/transaksi', {
