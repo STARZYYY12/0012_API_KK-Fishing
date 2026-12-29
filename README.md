@@ -73,6 +73,13 @@ Server berjalan di `http://localhost:3000`.
 | GET | `/api/dashboard` | Ringkasan admin (pendapatan hari ini/bulan ini, belum lunas, booking pending, pesanan berjalan, jumlah kolam/produk/staf) | Bearer ADMIN |
 | GET | `/api/laporan/ringkasan?dari=&sampai=` | Ringkasan pendapatan rentang tanggal (default bulan berjalan) | Bearer ADMIN |
 | GET | `/api/laporan/pendapatan?dari=&sampai=&grup=hari\|bulan&metodeBayar=` | Laporan pendapatan per periode + rincian transaksi LUNAS | Bearer ADMIN |
+| GET | `/api/profile` | Profil user yang login (semua role) | Bearer |
+| PUT | `/api/profile` | Ubah **name saja** (email & role 400) | Bearer |
+| GET | `/api/customers?cari=` | Daftar/cari customer — read-only | Bearer ADMIN |
+| GET | `/api/customers/:id` | Detail customer | Bearer ADMIN |
+| POST | `/api/produk/:id/foto` | Upload foto produk (JPEG/PNG maks 2 MB) | Bearer ADMIN |
+| GET | `/uploads/produk/<file>` | File foto produk (statis, untuk Android) | — |
+| GET | `/uploads/transaksi/<file>` | File bukti bayar (statis, untuk Android) | — |
 
 > Transaksi hanya untuk **ADMIN** (KASIR & CUSTOMER 403). Tidak ada endpoint ubah nominal atau hapus transaksi.
 
@@ -119,6 +126,7 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 | 21 | Koreksi RBAC: status booking hanya ADMIN, batal pesanan hanya KASIR, status transaksi tidak mundur, pengaman DB tes | ✅ |
 | 22 | CRUDS akun staf (ADMIN/KASIR) + kode otomatis + tes (82 tes) | ✅ |
 | 23 | Fase 3: dashboard + laporan pendapatan dari transaksi LUNAS, filter tanggal/metode, grup hari/bulan (98 tes) | ✅ |
+| 24 | Fase 4: akun staf + customer read-only, profil (ubah nama), upload foto produk & bukti bayar via `/uploads` (138 tes) | ✅ |
 
 ## Catatan
 
@@ -134,3 +142,7 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 - Tidak ada uploads/ .env atau backups/ di repo — semuanya di `.gitignore`.
 - Akun staf (Fase 2 tahap lanjut): `GET/POST/PUT /api/users`, `PATCH /api/users/:id/nonaktifkan|aktifkan` — ADMIN saja. Hanya role ADMIN/KASIR yang dikelola; customer mendaftar sendiri lewat `/api/auth/register`. Akun nonaktif ditolak login (403). Admin tidak bisa menonaktifkan/mengubah role akunnya sendiri.
 - Refresh token memakai `jti` acak supaya dua login pada detik yang sama tidak bentrok di unique constraint.
+- **Penamaan endpoint akun (Fase 4):** akun staf tetap di `/api/users` (sudah dipakai Android + 17 tes, sesuai pola `/api/<resource>`), daftar customer baru di `/api/customers`. Tidak dibuat alias `/api/staff` supaya tidak ada dua route untuk fungsi yang sama.
+- **Akun nonaktif:** login ditolak 403, dan `POST /api/auth/refresh` juga 403 + refresh token dihapus (sesi tidak bisa diperpanjang).
+- **Profil:** `PUT /api/profile` hanya mengubah `name`; `email`/`role`/`kode` ditolak 400. Tidak ada kolom nomor_hp/foto di tabel users.
+- **Upload file:** `uploads/produk/` (foto produk) dan `uploads/transaksi/` (bukti bayar), nama file diacak, hanya JPEG/PNG maks 2 MB, dan dilayani statis di `/uploads/...` agar Android bisa menampilkan gambar. Konsekuensi: file bisa diakses tanpa token (nama file tidak bisa ditebak) — cukup untuk demo lokal, bukan untuk produksi.

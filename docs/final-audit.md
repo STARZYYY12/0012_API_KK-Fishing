@@ -70,8 +70,25 @@ Catatan jujur: layar transaksi di Android **belum** dikerjakan (menyusul terpisa
 
 Catatan: dashboard menghitung "hari ini" memakai zona Asia/Jakarta (+07:00), jadi transaksi yang dibayar 00:00–07:00 WIB tetap masuk hari yang benar.
 
+## Fase 4 (Hari 24) — akun staf, profil, penyimpanan file
+
+| # | Requirement | Status | Bukti |
+|---|---|---|---|
+| 1 | CRUDS akun staf (ADMIN/KASIR), search nama/email | ✅ | `/api/users` (GET list/search, POST, PUT, PATCH nonaktifkan/aktifkan) |
+| 2 | Password bcrypt, tidak pernah muncul di respons | ✅ | atribut dibatasi `ATTR`; dites "respons tidak memuat password_hash" |
+| 3 | Email unik & validasi lengkap | ✅ | email unik di DB + cek duplikat 400, format 400, password < 8 → 400, role invalid → 400 |
+| 4 | Admin tidak bisa menonaktifkan akunnya sendiri | ✅ | `PATCH /:id/nonaktifkan` 400 untuk id sendiri |
+| 5 | Akun nonaktif: login & refresh ditolak | ✅ | login 403; refresh 403 + token dihapus (percobaan berikutnya 401) |
+| 6 | Admin lihat/cari customer (read-only) | ✅ | `/api/customers` (+`?cari=`), POST/PUT/DELETE 404 |
+| 7 | Kasir/customer 403, tanpa token 401 | ✅ | matriks role dites per endpoint |
+| 8 | `GET`/`PUT /api/profile`, hanya name | ✅ | email/role 400; kolom users tidak ditambah |
+| 9 | Foto produk (uploads/produk) + bukti bayar (uploads/transaksi) | ✅ | JPEG/PNG ≤2 MB, nama acak, path di DB, file lama dihapus |
+| 10 | File dilayani lewat URL untuk Android | ✅ | `/uploads/...` statis (terbukti 200 + Content-Length 68, image/png) |
+| 11 | Tes otomatis | ✅ | `npm test` → 138 tes lulus (10 suite) |
+| 12 | Uji integrasi HTTP nyata | ✅ | profil GET/PUT (email/role 400, tanpa token 401), customers (403/404), upload foto (201 + URL 200), PDF 400, kasir 403, refresh akun nonaktif 403 |
+
 ## Status Final
 
-- Backend: Fase 1 selesai (Hari 19), Fase 2 selesai (Hari 20) — 55 tes lulus
-- Android: Fase 1 bagian hasil-pancing dihapus + Pesanan view-only; layar transaksi Fase 2 menyusul
+- Backend: Fase 1 (Hari 19), Fase 2 (Hari 20), Fase 3 (Hari 23), Fase 4 (Hari 24) selesai — 138 tes lulus
+- Android: Fase 4 (profil, kelola produk + foto, unggah bukti bayar) diimplementasikan tetapi **BELUM DIBUILD** — wajib build & uji manual di Android Studio
 - Perlu final testing di emulator sebelum submission
