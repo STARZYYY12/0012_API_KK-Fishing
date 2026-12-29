@@ -209,6 +209,9 @@ describe('Pencarian & filter booking (BKG-10)', () => {
     const res = await cari('?search=KFBUDI1', tok.admin);
     expect(res.status).toBe(200);
     expect(res.body.data.map((b) => b.kode)).toEqual(['KFBUDI1']);
+    // Nama kolam & sesi ikut dikirim supaya beranda Android bisa menampilkan ringkasan.
+    expect(res.body.data[0].kolamNama).toMatch(/Galatama Lele/);
+    expect(res.body.data[0].sesiNama).toBe('Sesi 1');
   });
 
   it('admin mencari berdasarkan nama customer', async () => {

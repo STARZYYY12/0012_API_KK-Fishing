@@ -50,15 +50,20 @@ exports.getAll = async (req, res) => {
 
     const data = await Booking.findAll({ where, order: [['id', 'DESC']] });
 
-    // Tambahkan nama kolam & customer supaya daftar bisa dicari/dibaca tanpa request lain.
+    // Tambahkan nama kolam, nama sesi, & customer supaya daftar bisa dibaca tanpa request lain.
     const kolamIds = [...new Set(data.map((b) => b.kolamId))];
     const userIds = [...new Set(data.map((b) => b.userId))];
+    const sesiIds = [...new Set(data.map((b) => b.sesiId).filter((id) => id !== null && id !== undefined))];
     const kolams = kolamIds.length ? await Kolam.findAll({ where: { id: { [Op.in]: kolamIds } } }) : [];
     const users = userIds.length
       ? await User.findAll({ where: { id: { [Op.in]: userIds } }, attributes: ['id', 'name', 'email'] })
       : [];
+    const sesiList = sesiIds.length
+      ? await SesiKolam.findAll({ where: { id: { [Op.in]: sesiIds } }, attributes: ['id', 'nama'] })
+      : [];
     const petaKolam = new Map(kolams.map((k) => [k.id, k]));
     const petaUser = new Map(users.map((u) => [u.id, u]));
+    const petaSesi = new Map(sesiList.map((s) => [s.id, s.nama]));
 
     const hasil = data.map((b) => {
       const json = b.toJSON();
@@ -67,6 +72,7 @@ exports.getAll = async (req, res) => {
       json.kolamNama = kolam ? kolam.nama : null;
       json.kolamSistem = kolam ? kolam.sistem : null;
       json.customerNama = pemilik ? pemilik.name : null;
+      json.sesiNama = b.sesiId ? (petaSesi.get(b.sesiId) || null) : null;
       return json;
     });
     res.json({ success: true, data: hasil });
