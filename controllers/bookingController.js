@@ -3,17 +3,9 @@ const Kolam = require('../models/kolam');
 const SesiKolam = require('../models/sesi_kolam');
 const { Op } = require('sequelize');
 const { parseJam, hitungTotalSewa } = require('../utils/bookingTotal');
-
-const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
+const { bagianWib, tanggalValid } = require('../utils/waktu');
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
-
-// detik sejak 00:00 -> "HH:MM:00" (format yang diterima kolom TIME)
-const keJam = (detik) => {
-  const j = Math.floor(detik / 3600);
-  const m = Math.floor((detik % 3600) / 60);
-  return `${String(j).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
-};
 
 exports.getAll = async (req, res) => {
   try {
@@ -47,7 +39,7 @@ exports.create = async (req, res) => {
     if (!kolamId || !tanggal) {
       return res.status(400).json({ success: false, message: 'kolamId dan tanggal wajib diisi' });
     }
-    if (!POLA_TANGGAL.test(String(tanggal))) {
+    if (!tanggalValid(String(tanggal))) {
       return res.status(400).json({ success: false, message: 'Format tanggal harus YYYY-MM-DD' });
     }
 
@@ -57,68 +49,86 @@ exports.create = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Tarif kolam belum diset admin (kolam.harga)' });
     }
 
+    // Semua aturan waktu memakai zona Asia/Jakarta (WIB) dan bisa dikontrol di tes.
+    const wib = bagianWib();
+    const tanggalTeks = String(tanggal);
+    if (tanggalTeks < wib.tanggal) {
+      return res.status(400).json({ success: false, message: 'Tidak bisa booking untuk tanggal yang sudah lewat (WIB)' });
+    }
+    const jamHariIni = tanggalTeks === wib.tanggal;
+
     let sesi = null;
     let totalHarga;
 
     if (kolam.sistem === 'KILOAN') {
-      // Kolam buka terus (sistem kiloan): pembayaran dihitung per kg saat timbang di kasir,
-      // jadi total sewa booking = 0. Sesi tidak dipakai.
-      if (!jamMulai) {
-        return res.status(400).json({ success: false, message: 'jamMulai wajib diisi untuk kolam buka terus' });
+      // KILOAN: buka terus pada jam operasional. Biaya sewa 0 (bayar per kg di kasir),
+      // jam_selesai tidak dipakai, tidak ada cek kuota/bentrok.
+      const buka = parseJam(kolam.jamBuka);
+      const tutup = parseJam(kolam.jamTutup);
+      if (buka === null || tutup === null) {
+        return res.status(400).json({ success: false, message: 'Jam operasional kolam belum diset admin' });
       }
-      const mulai = parseJam(jamMulai);
-      if (mulai === null) {
-        return res.status(400).json({ success: false, message: 'Format jam harus HH:MM atau HH:MM:SS' });
+      if (jamHariIni && wib.detik >= tutup) {
+        return res.status(400).json({ success: false, message: 'Kolam sudah tutup untuk hari ini (WIB)' });
       }
-      if (jamSelesai === undefined || jamSelesai === null || jamSelesai === '') {
-        // Slot 1 jam sebagai perkiraan durasi mancing; maksimal 23:59.
-        const selesai = Math.min(mulai + 3600, 23 * 3600 + 59 * 60);
-        if (selesai <= mulai) {
-          return res.status(400).json({ success: false, message: 'jamMulai terlalu malam; isi jamSelesai manual' });
-        }
-        jamSelesai = keJam(selesai);
-      } else if (parseJam(jamSelesai) === null) {
-        return res.status(400).json({ success: false, message: 'Format jam harus HH:MM atau HH:MM:SS' });
-      } else if (parseJam(jamSelesai) <= mulai) {
-        return res.status(400).json({ success: false, message: 'jamSelesai harus lebih besar dari jamMulai' });
-      }
-      totalHarga = 0;
-    } else {
-      // Kolam sistem SESI: kalau admin sudah mengatur jadwal, customer WAJIB pilih sesi.
-      const jumlahSesiAktif = await SesiKolam.count({ where: { kolamId, isAktif: true } });
 
-      if (sesiId !== undefined && sesiId !== null && sesiId !== '') {
-        // Sesi yang dikirim harus milik kolam ini (mencegah sesi kolam lain dipakai).
-        sesi = await SesiKolam.findOne({ where: { id: sesiId, kolamId } });
-        if (!sesi) {
-          return res.status(400).json({ success: false, message: 'Sesi tidak ditemukan untuk kolam ini' });
-        }
-        if (!sesi.isAktif) {
-          return res.status(400).json({ success: false, message: 'Sesi sedang tidak aktif' });
-        }
-        // Jam booking diambil dari sesi (admin yang menentukan), bukan dari klien.
-        jamMulai = sesi.jamMulai;
-        jamSelesai = sesi.jamSelesai;
-
-        const dobel = await Booking.findOne({
-          where: { sesiId: sesi.id, tanggal, userId: req.user.id, status: { [Op.ne]: 'DIBATALKAN' } },
-        });
-        if (dobel) {
-          return res.status(400).json({ success: false, message: 'Kamu sudah punya booking di sesi ini pada tanggal tersebut' });
-        }
-      } else if (jumlahSesiAktif > 0) {
-        return res.status(400).json({ success: false, message: 'sesiId wajib dipilih (kolam ini memakai jadwal sesi)' });
-      } else {
-        // Kolam lama yang belum punya jadwal sesi: tetap boleh isi jam manual.
-        if (!jamMulai || !jamSelesai) {
-          return res.status(400).json({ success: false, message: 'jamMulai dan jamSelesai wajib diisi' });
-        }
-        if (parseJam(jamMulai) === null || parseJam(jamSelesai) === null) {
+      const adaJam = jamMulai !== undefined && jamMulai !== null && String(jamMulai).trim() !== '';
+      if (adaJam) {
+        const m = parseJam(jamMulai);
+        if (m === null) {
           return res.status(400).json({ success: false, message: 'Format jam harus HH:MM atau HH:MM:SS' });
         }
+        if (m < buka || m >= tutup) {
+          const teksBuka = String(kolam.jamBuka).slice(0, 5);
+          const teksTutup = String(kolam.jamTutup).slice(0, 5);
+          return res.status(400).json({
+            success: false,
+            message: `Jam kedatangan harus antara ${teksBuka} dan ${teksTutup} WIB`,
+          });
+        }
+      } else {
+        jamMulai = null;
+      }
+      jamSelesai = null;
+      totalHarga = 0;
+    } else {
+      // SESI: sesi_id wajib; jam booking = snapshot dari sesi (bukan dari klien).
+      if (sesiId === undefined || sesiId === null || sesiId === '') {
+        return res.status(400).json({ success: false, message: 'sesiId wajib dipilih untuk kolam sistem SESI' });
+      }
+      sesi = await SesiKolam.findOne({ where: { id: sesiId, kolamId } });
+      if (!sesi) {
+        return res.status(400).json({ success: false, message: 'Sesi tidak ditemukan untuk kolam ini' });
+      }
+      if (!sesi.isAktif) {
+        return res.status(400).json({ success: false, message: 'Sesi sedang tidak aktif' });
       }
 
-      // Total dihitung SERVER dari tarif kolam x durasi; klien tidak boleh mengirim total.
+      const mulaiSesi = parseJam(sesi.jamMulai);
+      if (jamHariIni && mulaiSesi !== null && wib.detik >= mulaiSesi) {
+        return res.status(400).json({ success: false, message: 'Sesi ini sudah dimulai atau lewat untuk hari ini (WIB)' });
+      }
+
+      // Kuota: kuota sesi, atau kapasitas kolam bila kuota sesi kosong (0 = tanpa batas).
+      const kuota = sesi.kuota === null || sesi.kuota === undefined
+        ? Number(kolam.kapasitas)
+        : Number(sesi.kuota);
+      const terisi = await Booking.count({
+        where: { sesiId: sesi.id, tanggal: tanggalTeks, status: { [Op.ne]: 'DIBATALKAN' } },
+      });
+      if (kuota > 0 && terisi >= kuota) {
+        return res.status(400).json({ success: false, message: 'Sesi ini sudah penuh' });
+      }
+
+      const dobel = await Booking.findOne({
+        where: { sesiId: sesi.id, tanggal: tanggalTeks, userId: req.user.id, status: { [Op.ne]: 'DIBATALKAN' } },
+      });
+      if (dobel) {
+        return res.status(400).json({ success: false, message: 'Kamu sudah punya booking di sesi ini pada tanggal tersebut' });
+      }
+
+      jamMulai = sesi.jamMulai;
+      jamSelesai = sesi.jamSelesai;
       totalHarga = hitungTotalSewa(kolam.harga, jamMulai, jamSelesai);
       if (totalHarga === null) {
         return res.status(400).json({ success: false, message: 'jamSelesai harus lebih besar dari jamMulai' });
@@ -129,7 +139,7 @@ exports.create = async (req, res) => {
     const data = await Booking.create({
       userId: req.user.id,
       kolamId,
-      tanggal,
+      tanggal: tanggalTeks,
       sesiId: sesi ? sesi.id : null,
       jamMulai,
       jamSelesai,
