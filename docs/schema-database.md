@@ -49,8 +49,9 @@ Index: `refresh_tokens_pkey`, `refresh_tokens_token_key`
 | updated_at | timestamptz | TIDAK | - |
 | harga | numeric | TIDAK | 0 |
 | durasi_jam | integer | TIDAK | 1 |
+| sistem | varchar | TIDAK | 'SESI'::character varying |
 
-Constraint: `chk_kolam_durasi` (CHECK (((durasi_jam >= 1) AND (durasi_jam <= 24)))); `kolam_kode_key` (UNIQUE (kode)); `kolam_pkey` (PRIMARY KEY (id))
+Constraint: `chk_kolam_durasi` (CHECK (((durasi_jam >= 1) AND (durasi_jam <= 24)))); `chk_kolam_sistem` (CHECK (((sistem)::text = ANY ((ARRAY['SESI'::character varying, 'KILOAN'::character varying])::text[])))); `kolam_kode_key` (UNIQUE (kode)); `kolam_pkey` (PRIMARY KEY (id))
 
 Index: `kolam_kode_key`, `kolam_pkey`
 
@@ -69,8 +70,9 @@ Index: `kolam_kode_key`, `kolam_pkey`
 | created_at | timestamptz | TIDAK | - |
 | updated_at | timestamptz | TIDAK | - |
 | total_harga | numeric | TIDAK | 0 |
+| sesi_id | integer | ya | - |
 
-Constraint: `bookings_kode_key` (UNIQUE (kode)); `bookings_pkey` (PRIMARY KEY (id))
+Constraint: `bookings_kode_key` (UNIQUE (kode)); `bookings_pkey` (PRIMARY KEY (id)); `fk_bookings_sesi` (FOREIGN KEY (sesi_id) REFERENCES sesi_kolam(id) ON DELETE SET NULL)
 
 Index: `bookings_kode_key`, `bookings_pkey`
 
@@ -184,6 +186,7 @@ Index parsial: `ux_transaksi_booking` → USING btree (booking_id) WHERE (bookin
 | tipe | nilai |
 |---|---|
 | enum_bookings_status | PENDING, DISETUJUI, BERLANGSUNG, SELESAI, DIBATALKAN |
+| enum_kolam_sistem | SESI, KILOAN |
 | enum_kolam_status | TERSEDIA, PENGGUNAAN, TERPAKAI |
 | enum_pesanan_status | PENDING, DITERIMA, DIPROSES, SIAP_DIANTAR, SELESAI, DIBATALKAN |
 | enum_transaksi_metode_bayar | TUNAI, TRANSFER |

@@ -41,9 +41,13 @@ Server berjalan di `http://localhost:3000`.
 | POST | `/api/auth/refresh` | Refresh access token | — |
 | GET | `/api/profile` | Profil user | Bearer |
 | GET | `/api/kolam` | Daftar kolam | — |
-| POST | `/api/kolam` | Tambah kolam (termasuk `harga` tarif per jam) | Bearer ADMIN |
-| PUT | `/api/kolam/:id` | Update kolam (`harga` ikut) | Bearer ADMIN |
+| POST | `/api/kolam` | Tambah kolam (harga, durasi, sistem SESI/KILOAN) | Bearer ADMIN |
+| PUT | `/api/kolam/:id` | Update kolam (harga, durasi, sistem ikut) | Bearer ADMIN |
 | DELETE | `/api/kolam/:id` | Hapus kolam | Bearer ADMIN |
+| GET | `/api/kolam/:kolamId/sesi` | Jadwal sesi mancing satu kolam | — |
+| POST | `/api/kolam/:kolamId/sesi` | Tambah sesi (mis. Sesi 1 14:00–17:00) | Bearer ADMIN |
+| PUT | `/api/kolam/:kolamId/sesi/:id` | Ubah jam / nama / aktif sesi | Bearer ADMIN |
+| DELETE | `/api/kolam/:kolamId/sesi/:id` | Hapus sesi | Bearer ADMIN |
 | GET | `/api/bookings` | Daftar booking | Bearer |
 | POST | `/api/bookings` | Buat booking (`total_harga` dihitung server = tarif kolam x durasi) | Bearer |
 | PATCH | `/api/bookings/:id/status` | Update status booking | Bearer ADMIN |
@@ -130,6 +134,7 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 | 23 | Fase 3: dashboard + laporan pendapatan dari transaksi LUNAS, filter tanggal/metode, grup hari/bulan (98 tes) | ✅ |
 | 24 | Fase 4: akun staf + customer read-only, profil (ubah nama), upload foto produk & bukti bayar via `/uploads` (138 tes) | ✅ |
 | 25 | Detail kolam: `durasi_jam` (durasi per sesi), validasi jenis pemancingan/lapak/harga/durasi + 17 tes baru (155 tes) | ✅ |
+| 26 | Sistem kolam SESI/KILOAN + jadwal sesi mancing yang ditentukan admin (`sesi_kolam`) + aturan booking per sesi (183 tes) | ✅ |
 
 ## Catatan
 
@@ -149,6 +154,15 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
   `harga` (tarif per jam), `durasiJam` (durasi standar satu sesi, 1–24 jam). `POST`/`PUT /api/kolam`
   memvalidasi keempatnya; `durasi_jam` punya CHECK constraint DAN validasi di controller.
   Android memakai `durasiJam` untuk mengisi jam selesai otomatis saat customer memilih kolam.
+- **Sistem kolam & jadwal sesi (Fase: jadwal mancing):** `kolam.sistem` = `SESI` (jadwal sesi tetap
+  yang ditentukan admin) atau `KILOAN` (buka terus, tarif per kg, pembayaran ditimbang di kasir).
+  - Kolam `SESI` yang sudah punya sesi aktif **wajib** booking dengan `sesiId`; jam booking diambil
+    dari sesi (jam kiriman klien diabaikan), total = `kolam.harga` × durasi sesi.
+  - Sesi aktif tidak boleh bertabrakan (divalidasi di controller, bukan hanya constraint).
+  - Satu customer tidak boleh punya dua booking di sesi + tanggal yang sama.
+  - Kolam `SESI` lama yang belum punya sesi tetap bisa booking manual (kompatibel data Fase 2).
+  - Kolam `KILOAN`: kirim `jamMulai` saja; jam selesai diisi server (+1 jam), `total_harga = 0`,
+    dan transaksi booking kiloan boleh bernilai 0 (biaya nyata dari timbangan kg di kasir).
 - **GET /api/kolam tetap publik (tanpa token)** — dipakai layar Booking customer untuk memilih kolam.
 - **Penamaan endpoint akun (Fase 4):** akun staf tetap di `/api/users` (sudah dipakai Android + 17 tes, sesuai pola `/api/<resource>`), daftar customer baru di `/api/customers`. Tidak dibuat alias `/api/staff` supaya tidak ada dua route untuk fungsi yang sama.
 - **Akun nonaktif:** login ditolak 403, dan `POST /api/auth/refresh` juga 403 + refresh token dihapus (sesi tidak bisa diperpanjang).
