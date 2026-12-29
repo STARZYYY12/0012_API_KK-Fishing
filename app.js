@@ -13,6 +13,8 @@ const pesananRoutes = require("./routes/pesanan");
 const transaksiRoutes = require("./routes/transaksi");
 const userRoutes = require("./routes/users");
 const laporanRoutes = require("./routes/laporan");
+const customersRoutes = require("./routes/customers");
+const path = require("path");
 
 const app = express();
 
@@ -42,7 +44,12 @@ app.use("/api/keranjang", keranjangRoutes);
 app.use("/api/pesanan", pesananRoutes);
 app.use("/api/transaksi", transaksiRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/customers", customersRoutes);
 app.use("/api", laporanRoutes); // /api/dashboard, /api/laporan/*
+
+// File upload lokal (foto produk, bukti bayar) dilayani sebagai URL statis
+// supaya Android bisa menampilkan gambar langsung. Nama file diacak.
+app.use("/uploads", express.static(path.join(__dirname, "uploads"), { index: false, maxAge: "1h" }));
 
 // Handler untuk route yang tidak ditemukan
 app.use((req, res) => {

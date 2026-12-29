@@ -124,6 +124,11 @@ exports.refresh = async (req, res) => {
     if (!user) {
       return res.status(401).json({ success: false, message: 'User tidak ditemukan' });
     }
+    // Akun nonaktif tidak boleh memperpanjang sesi: token dibuang supaya tidak dipakai lagi.
+    if (!user.is_active) {
+      await stored.destroy();
+      return res.status(403).json({ success: false, message: 'Akun tidak aktif' });
+    }
 
     await stored.destroy();
     const newAccessToken = generateAccessToken(user);
