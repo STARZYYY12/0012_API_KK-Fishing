@@ -8,6 +8,7 @@ const { Op } = require('sequelize');
 const sequelize = require('../config/database');
 const User = require('../models/user');
 const Kolam = require('../models/kolam');
+const SesiKolam = require('../models/sesi_kolam');
 const Kategori = require('../models/kategori');
 const ProdukKantin = require('../models/produk_kantin');
 
@@ -17,8 +18,17 @@ const AKUN = [
 ];
 
 const KOLAM = [
-  { kode: 'KF001', nama: 'Kolam Nila A', jenisIkan: 'Nila', kapasitas: 30, harga: 50000, status: 'TERSEDIA' },
-  { kode: 'KF002', nama: 'Kolam Lele B', jenisIkan: 'Lele', kapasitas: 25, harga: 40000, status: 'TERSEDIA' },
+  // Galatama lele: sistem sesi, 3 jam per sesi, tarif per jam.
+  { kode: 'KF001', nama: 'Kolam Galatama Lele', jenisIkan: 'Lele', kapasitas: 30, harga: 50000, durasiJam: 3, sistem: 'SESI', status: 'TERSEDIA' },
+  { kode: 'KF002', nama: 'Kolam Lele B', jenisIkan: 'Lele', kapasitas: 25, harga: 40000, durasiJam: 1, sistem: 'SESI', status: 'TERSEDIA' },
+  // Kolam mas: buka terus (kiloan), harga per kg, pembayaran ditimbang di kasir.
+  { kode: 'KF003', nama: 'Kolam Ikan Mas Kiloan', jenisIkan: 'Mas', kapasitas: 30, harga: 35000, durasiJam: 1, sistem: 'KILOAN', status: 'TERSEDIA' },
+];
+
+// Jadwal sesi mancing yang ditentukan admin (berlaku setiap hari).
+const SESI = [
+  { kolam: 'KF001', nama: 'Sesi 1', jamMulai: '14:00', jamSelesai: '17:00' },
+  { kolam: 'KF001', nama: 'Sesi 2', jamMulai: '20:00', jamSelesai: '23:00' },
 ];
 
 const KATEGORI = [
@@ -80,11 +90,38 @@ const PRODUK = [
   for (const k of KOLAM) {
     const ada = await Kolam.findOne({ where: { kode: k.kode } });
     if (ada) {
-      await ada.update({ harga: k.harga, status: k.status });
-      console.log(`- kolam ${k.kode} sudah ada (tarif Rp ${k.harga}/jam disinkronkan)`);
+      await ada.update({
+        nama: k.nama,
+        jenisIkan: k.jenisIkan,
+        kapasitas: k.kapasitas,
+        harga: k.harga,
+        durasiJam: k.durasiJam,
+        sistem: k.sistem,
+        status: k.status,
+      });
+      console.log(`- kolam ${k.kode} sudah ada (${k.sistem}, Rp ${k.harga}/jam, ${k.durasiJam} jam/sesi)`);
     } else {
       await Kolam.create(k);
-      console.log(`- kolam ${k.kode} dibuat (${k.nama}, Rp ${k.harga}/jam)`);
+      console.log(`- kolam ${k.kode} dibuat (${k.nama}, ${k.sistem}, Rp ${k.harga})`);
+    }
+  }
+
+  // 2b) Jadwal sesi mancing (khusus kolam sistem SESI)
+  for (const s of SESI) {
+    const kolam = await Kolam.findOne({ where: { kode: s.kolam } });
+    if (!kolam) {
+      console.log(`- sesi ${s.kolam} ${s.nama} dilewati (kolam tidak ada)`);
+      continue;
+    }
+    const ada = await SesiKolam.findOne({ where: { kolamId: kolam.id, nama: s.nama } });
+    if (ada) {
+      await ada.update({ jamMulai: s.jamMulai, jamSelesai: s.jamSelesai, isAktif: true });
+      console.log(`- sesi ${s.kolam} ${s.nama} sudah ada (${s.jamMulai}-${s.jamSelesai})`);
+    } else {
+      await SesiKolam.create({
+        kolamId: kolam.id, nama: s.nama, jamMulai: s.jamMulai, jamSelesai: s.jamSelesai, isAktif: true,
+      });
+      console.log(`- sesi ${s.kolam} ${s.nama} dibuat (${s.jamMulai}-${s.jamSelesai})`);
     }
   }
 
