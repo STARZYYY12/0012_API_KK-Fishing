@@ -102,9 +102,11 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
    ```
    Membuat: 1 ADMIN, 1 KASIR, 2 kolam (dengan tarif/jam), 2 kategori, 5 produk kantin.
    ```
-   ADMIN  admin@kkfishing.com / Admin12345!
-   KASIR  kasir@kkfishing.com / kasir12345
+   ADMIN  admin@kkfishing.com / Admingacor
+   KASIR  kasir@kkfishing.com / Kasirgacor
    ```
+   Seed bersifat idempotent dan **ikut menyetel ulang password** kedua akun demo ini —
+   kalau lupa password, cukup jalankan `npm run seed` lagi.
 2. **Lewat aplikasi** — daftar di layar Register selalu menjadi CUSTOMER. Akun ADMIN/KASIR
    dibuat oleh ADMIN di menu **Akun Staf** (atau `POST /api/users`).
 

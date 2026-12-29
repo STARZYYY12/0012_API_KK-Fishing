@@ -12,8 +12,8 @@ const Kategori = require('../models/kategori');
 const ProdukKantin = require('../models/produk_kantin');
 
 const AKUN = [
-  { kode: 'ADM001', name: 'Admin KK Fishing', email: 'admin@kkfishing.com', password: 'Admin12345!', role: 'ADMIN' },
-  { kode: 'KSR001', name: 'Kasir KK Fishing', email: 'kasir@kkfishing.com', password: 'kasir12345', role: 'KASIR' },
+  { kode: 'ADM001', name: 'Admin KK Fishing', email: 'admin@kkfishing.com', password: 'Admingacor', role: 'ADMIN' },
+  { kode: 'KSR001', name: 'Kasir KK Fishing', email: 'kasir@kkfishing.com', password: 'Kasirgacor', role: 'KASIR' },
 ];
 
 const KOLAM = [
@@ -49,16 +49,19 @@ const PRODUK = [
     const ada = await User.findOne({ where: { [Op.or]: [{ email: akun.email }, { kode: akun.kode }] } });
     if (ada) {
       const emailLama = ada.email;
+      // Password demo ikut diset ulang supaya login selalu bisa dipakai
+      // (kalau lupa password, cukup jalankan `npm run seed` lagi).
       await ada.update({
         email: akun.email,
         kode: ada.kode || akun.kode,
         role: akun.role,
         is_active: true,
+        password_hash: await bcrypt.hash(akun.password, 10),
       });
       if (emailLama !== akun.email) {
-        console.log(`- akun ${akun.role} diganti email: ${emailLama} -> ${akun.email} (password tidak diubah)`);
+        console.log(`- akun ${akun.role} diganti email: ${emailLama} -> ${akun.email} (password diset ulang)`);
       } else {
-        console.log(`- akun ${akun.role} sudah ada: ${akun.email} (role/status disinkronkan)`);
+        console.log(`- akun ${akun.role} sudah ada: ${akun.email} (role/status/password disinkronkan)`);
       }
     } else {
       await User.create({
