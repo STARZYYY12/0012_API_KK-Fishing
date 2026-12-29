@@ -22,16 +22,23 @@ exports.getById = async (req, res) => {
 // Field yang boleh ditulis admin (menghindari atribut asing dari body).
 // Detail yang dikelola admin: jenis pemancingan, jumlah lapak (kapasitas),
 // tarif per jam (harga), dan durasi standar per sesi (durasiJam).
-const FIELD_KOLAM = ['kode', 'nama', 'jenisIkan', 'kapasitas', 'harga', 'durasiJam', 'sistem', 'status'];
+const FIELD_KOLAM = ['kode', 'nama', 'jenisIkan', 'kapasitas', 'harga', 'durasiJam', 'sistem', 'jamBuka', 'jamTutup', 'status'];
 const STATUS_VALID = ['TERSEDIA', 'PENGGUNAAN', 'TERPAKAI'];
 const SISTEM_VALID = ['SESI', 'KILOAN'];
+const POLA_JAM = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+const detikJam = (j) => {
+  const m = POLA_JAM.exec(String(j));
+  if (!m) return null;
+  const bagian = String(j).split(':');
+  return Number(bagian[0]) * 3600 + Number(bagian[1]) * 60 + (bagian[2] ? Number(bagian[2]) : 0);
+};
 const ambilField = (body) =>
   FIELD_KOLAM.reduce((acc, f) => {
     if (body[f] !== undefined) acc[f] = body[f];
     return acc;
   }, {});
 
-const validasi = (payload, { buat }) => {
+const validasi = (payload, { buat, lama = null }) => {
   if (buat || payload.nama !== undefined) {
     if (typeof payload.nama !== 'string' || payload.nama.trim() === '') return 'nama kolam wajib diisi';
     if (payload.nama.length > 100) return 'nama kolam maksimal 100 karakter';
@@ -65,19 +72,52 @@ const validasi = (payload, { buat }) => {
   if (payload.sistem !== undefined && !SISTEM_VALID.includes(payload.sistem)) {
     return `sistem harus ${SISTEM_VALID.join(' atau ')}`;
   }
+
+  // Jam operasional: wajib hanya untuk KILOAN, harus kosong untuk SESI.
+  const sistemAkhir = payload.sistem !== undefined ? payload.sistem : (lama ? lama.sistem : 'SESI');
+  const bukaAkhir = payload.jamBuka !== undefined ? payload.jamBuka : (lama ? lama.jamBuka : null);
+  const tutupAkhir = payload.jamTutup !== undefined ? payload.jamTutup : (lama ? lama.jamTutup : null);
+  const adaBuka = bukaAkhir !== null && bukaAkhir !== undefined && bukaAkhir !== '';
+  const adaTutup = tutupAkhir !== null && tutupAkhir !== undefined && tutupAkhir !== '';
+
+  if (sistemAkhir === 'KILOAN') {
+    if (!adaBuka || !adaTutup) return 'kolam KILOAN wajib punya jamBuka dan jamTutup';
+    const b = detikJam(bukaAkhir);
+    const t = detikJam(tutupAkhir);
+    if (b === null) return 'jamBuka harus format HH:MM';
+    if (t === null) return 'jamTutup harus format HH:MM';
+    if (b >= t) return 'jamBuka harus lebih kecil dari jamTutup';
+  } else {
+    // SESI: menolak hanya bila admin benar-benar mengirim jam; pindah tipe KILOAN->SESI
+    // cukup mengosongkan jam (lihat rapikanJam).
+    const kirimJam = (payload.jamBuka !== undefined && payload.jamBuka !== null && payload.jamBuka !== '')
+      || (payload.jamTutup !== undefined && payload.jamTutup !== null && payload.jamTutup !== '');
+    if (kirimJam) return 'kolam SESI tidak boleh punya jamBuka/jamTutup (jam mengikuti sesi)';
+  }
   return null;
+};
+
+// Kolam SESI tidak menyimpan jam operasional; kolam KILOAN wajib menyimpannya.
+const rapikanJam = (payload, sistemAkhir) => {
+  if (sistemAkhir === 'SESI') {
+    return { ...payload, jamBuka: null, jamTutup: null };
+  }
+  return payload;
 };
 
 exports.create = async (req, res) => {
   try {
     const payload = ambilField(req.body);
-    const salah = validasi(payload, { buat: true });
+    const salah = validasi(payload, { buat: true, lama: null });
     if (salah) return res.status(400).json({ success: false, message: salah });
-    const data = await Kolam.create(payload);
+    const data = await Kolam.create(rapikanJam(payload, payload.sistem || 'SESI'));
     res.status(201).json({ success: true, data });
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
       return res.status(400).json({ success: false, message: 'kode kolam sudah dipakai' });
+    }
+    if (err.name === 'SequelizeDatabaseError' && err.parent && err.parent.code === '23514') {
+      return res.status(400).json({ success: false, message: 'data kolam melanggar aturan jam operasional' });
     }
     res.status(500).json({ success: false, message: err.message });
   }
@@ -88,13 +128,17 @@ exports.update = async (req, res) => {
     const data = await Kolam.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Kolam tidak ditemukan' });
     const payload = ambilField(req.body);
-    const salah = validasi(payload, { buat: false });
+    const salah = validasi(payload, { buat: false, lama: data });
     if (salah) return res.status(400).json({ success: false, message: salah });
-    await data.update(payload);
+    const sistemAkhir = payload.sistem !== undefined ? payload.sistem : data.sistem;
+    await data.update(rapikanJam(payload, sistemAkhir));
     res.json({ success: true, data });
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
       return res.status(400).json({ success: false, message: 'kode kolam sudah dipakai' });
+    }
+    if (err.name === 'SequelizeDatabaseError' && err.parent && err.parent.code === '23514') {
+      return res.status(400).json({ success: false, message: 'data kolam melanggar aturan jam operasional' });
     }
     res.status(500).json({ success: false, message: err.message });
   }
