@@ -105,8 +105,11 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
    cd "D:/COOLYEAh/SEMESTER 5/PAM/KK-Fishing-Backend"
    npm run seed        # idempotent, aman dijalankan berulang, ditolak di NODE_ENV=production
    ```
-   Membuat: 1 ADMIN, 1 KASIR, kolam **Galatama Lele** (SESI, 2 sesi harian) dan
-   **Ikan Mas Kiloan** (KILOAN, 08:00–23:00), 2 kategori, 5 produk kantin.
+   Membuat: 1 ADMIN, 1 KASIR, kolam **Galatama Lele** (SESI, Rp100.000/sesi, 2 sesi harian) dan
+   **Ikan Mas Kiloan** (KILOAN, Rp35.000/kg, 08:00–23:00), 2 kategori, 5 produk kantin.
+   Upsert berdasarkan `kode`, jadi DB development yang sudah ada ikut terbarui.
+   Kolam lama yang tidak dipakai (mis. KF002 "Kolam Lele B") dibersihkan dengan
+   `npm run dev:cleanup` (khusus development; mencetak jumlah baris dulu, satu transaksi).
    Kredensial staf **diambil dari `.env`** (tidak ada password di kode maupun di repo):
    ```
    ADMIN_EMAIL=...   ADMIN_PASSWORD=...
@@ -141,6 +144,7 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 | 25 | Detail kolam: `durasi_jam` (durasi per sesi), validasi jenis pemancingan/lapak/harga/durasi + 17 tes baru (155 tes) | ✅ |
 | 26 | Sistem kolam SESI/KILOAN + jadwal sesi mancing yang ditentukan admin (`sesi_kolam`) + aturan booking per sesi (183 tes) | ✅ |
 | 27 | Jam operasional kolam KILOAN (`jam_buka`/`jam_tutup`), aturan waktu booking WIB, kuota sesi + endpoint ketersediaan, seed kredensial dari `.env` (208 tes) | ✅ |
+| 28 | Data usaha final: harga SESI **per sesi** (Rp100.000, total booking = kolam.harga), seed canonical 2 kolam, skrip `npm run dev:cleanup` untuk KF002 (211 tes) | ✅ |
 
 ## Catatan
 
@@ -157,9 +161,10 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 - Akun staf (Fase 2 tahap lanjut): `GET/POST/PUT /api/users`, `PATCH /api/users/:id/nonaktifkan|aktifkan` — ADMIN saja. Hanya role ADMIN/KASIR yang dikelola; customer mendaftar sendiri lewat `/api/auth/register`. Akun nonaktif ditolak login (403). Admin tidak bisa menonaktifkan/mengubah role akunnya sendiri.
 - Refresh token memakai `jti` acak supaya dua login pada detik yang sama tidak bentrok di unique constraint.
 - **Detail kolam (dikelola ADMIN):** `jenisIkan` (jenis pemancingan), `kapasitas` (jumlah lapak),
-  `harga` (tarif per jam), `durasiJam` (durasi standar satu sesi, 1–24 jam). `POST`/`PUT /api/kolam`
+  `harga` (**SESI = tarif per sesi per peserta**, **KILOAN = tarif per kg**), `durasiJam`
+  (durasi standar satu sesi, 1–24 jam). `POST`/`PUT /api/kolam`
   memvalidasi keempatnya; `durasi_jam` punya CHECK constraint DAN validasi di controller.
-  Android memakai `durasiJam` untuk mengisi jam selesai otomatis saat customer memilih kolam.
+  `booking.total_harga` untuk SESI = `kolam.harga` (TIDAK dikali durasi), snapshot saat booking dibuat.
 - **Sistem kolam & jadwal sesi (Fase: jadwal mancing):** `kolam.sistem` = `SESI` (jadwal sesi tetap
   yang ditentukan admin) atau `KILOAN` (buka terus, tarif per kg, pembayaran ditimbang di kasir).
   - Kolam `SESI` yang sudah punya sesi aktif **wajib** booking dengan `sesiId`; jam booking diambil

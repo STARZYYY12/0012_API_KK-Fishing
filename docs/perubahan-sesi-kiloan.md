@@ -10,6 +10,7 @@ Zona waktu seluruh aturan: **Asia/Jakarta (WIB)**.
 |---|---|---|
 | `kolam` | `sistem` | `SESI` atau `KILOAN` (default `SESI`) |
 | `kolam` | `jam_buka`, `jam_tutup` (TIME) | **KILOAN**: wajib, `jam_buka < jam_tutup`. **SESI**: wajib NULL |
+| `kolam` | `harga` | **SESI**: tarif **per sesi per peserta** (bukan per jam). **KILOAN**: tarif **per kg**. Tidak ada kolom harga kedua |
 | `sesi_kolam` | `kolam_id`, `nama`, `jam_mulai`, `jam_selesai`, `is_aktif`, `kuota` | `jam_mulai < jam_selesai`; sesi aktif tidak boleh tumpang tindih; `kuota` NULL = pakai `kolam.kapasitas` |
 | `bookings` | `sesi_id` | FK ke `sesi_kolam` (NULL untuk kolam KILOAN) |
 
@@ -28,6 +29,8 @@ Tidak ada kolom jam ganda: kolam SESI memakai jam dari `sesi_kolam`, kolam KILOA
 
 ### Kolam SESI
 - `sesiId` **wajib**; sesi harus milik kolam itu dan `is_aktif = true`.
+- `bookings.total_harga` = `kolam.harga` (tarif **per sesi**), TIDAK dikali durasi, disimpan sebagai
+  snapshot saat booking dibuat (booking lama tidak diubah).
 - `bookings.jam_mulai` & `jam_selesai` diisi **server** sebagai snapshot dari sesi.
   Jam yang dikirim klien diabaikan, sehingga riwayat booking tetap benar walau admin
   mengubah jam sesi kemudian.
@@ -85,31 +88,37 @@ ke suite lain (`jest --runInBand` berbagi proses).
   (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `KASIR_EMAIL`, `KASIR_PASSWORD`).
   **Tidak ada password yang ditulis di kode atau ikut ter-commit**; `.env.example`
   hanya berisi nama kunci.
-- Kolam **Galatama Lele** (SESI): 3 jam/sesi, harga **CONTOH Rp50.000/jam**,
+- Kolam **Galatama Lele** (SESI): 3 jam/sesi, tarif **Rp100.000 per sesi per peserta**,
   Sesi 1 14:00–17:00 dan Sesi 2 20:00–23:00 (kuota CONTOH 20).
-- Kolam **Ikan Mas Kiloan** (KILOAN): jam buka **08:00–23:00**, harga **CONTOH Rp35.000/kg**,
+- Kolam **Ikan Mas Kiloan** (KILOAN): jam buka **08:00–23:00**, tarif **Rp35.000 per kg**,
   kapasitas CONTOH 30.
 - Nilai kapasitas/harga/kuota adalah contoh dan bisa diubah Admin lewat aplikasi.
 
 ## 6. Keputusan & catatan penyimpangan
 
-1. **Harga tetap satu kolom `harga`.** Spesifikasi menyebut "harga per jam" (SESI) dan
-   "harga_per_kg" (KILOAN); karena instruksi sebelumnya melarang kolom ganda untuk hal yang
-   sama, nilai disimpan di `kolam.harga` dengan makna per tipe: SESI = per jam,
-   KILOAN = per kg. UI memberi label berbeda sesuai tipe. Bila dosen mensyaratkan dua kolom
-   terpisah (`harga_per_jam`, `harga_per_kg`), tinggal ditambahkan migration + penyesuaian form.
-2. **Booking SESI tanpa jadwal kini ditolak.** Sebelumnya kolam SESI tanpa baris `sesi_kolam`
+1. **Harga tetap satu kolom `harga`.** Spesifikasi data usaha final menetapkan SESI = tarif
+   **per sesi per peserta** (Galatama Lele Rp100.000) dan KILOAN = tarif **per kg**
+   (Ikan Mas Rp35.000). Keduanya disimpan di `kolam.harga` dengan makna berbeda per tipe
+   (tidak ada kolom harga ganda); UI memberi label "/ sesi" vs "/ kg".
+2. **Transaksi KILOAN masih Rp 0.** Spesifikasi menyebut "transaksi KILOAN = berat_kg x harga",
+   tetapi belum ada kolom `berat_kg` di skema dan permintaan ini melarang kolom baru.
+   Saat ini transaksi booking KILOAN dicatat Rp 0 (pembayaran manual di kasir).
+   Untuk menghitung otomatis perlu kolom/flow input berat kg — belum dikerjakan.
+3. **Cleanup data dev** lewat `npm run dev:cleanup` (bukan migration): menghapus kolam target
+   (default KF002) beserta sesi, booking, pesanan, detail pesanan, dan transaksi terkait dalam
+   satu transaksi DB, mencetak jumlah baris per tabel lebih dulu, menolak `NODE_ENV=production`.
+4. **Booking SESI tanpa jadwal kini ditolak.** Sebelumnya kolam SESI tanpa baris `sesi_kolam`
    masih bisa booking manual (kompatibilitas Fase 2). Spesifikasi menyatakan `sesi_id` wajib,
    jadi jalur manual dihapus. Konsekuensi: data lama seperti `KF002` (belum punya sesi)
    tidak bisa dipesan sampai Admin menambah sesi.
-3. **Kuota per sesi** ditambahkan pada `sesi_kolam` karena endpoint ketersediaan dan form
+5. **Kuota per sesi** ditambahkan pada `sesi_kolam` karena endpoint ketersediaan dan form
    booking diminta menampilkan "jumlah terisi dan sisa kuota". NULL = pakai `kolam.kapasitas`.
-4. **Sesi berlaku harian** (bukan per tanggal); permintaan sesi khusus tanggal tertentu tidak
+6. **Sesi berlaku harian** (bukan per tanggal); permintaan sesi khusus tanggal tertentu tidak
    termasuk daftar ini.
 
 ## 7. Bukti uji
 
-`npm test` → 13 suite, **208 tes lulus** (sebelumnya 183). Tambahan utama pada
+`npm test` → 14 suite, **211 tes lulus** (208 + 3 tes skrip cleanup). Tambahan utama pada
 `__tests__/jam_operasional.test.js`: CHECK constraint jam operasional, validasi API kolam,
 aturan waktu booking SESI/KILOAN dengan `WAKTU_UJI`, kuota sesi penuh, endpoint ketersediaan,
 serta seed idempoten dua kali tanpa duplikasi.
