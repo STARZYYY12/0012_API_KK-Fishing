@@ -32,9 +32,10 @@ const AKUN = [
 ];
 
 const KOLAM = [
-  // Galatama Lele: sistem SESI, 3 jam per sesi. Harga & kapasitas CONTOH.
-  { kode: 'KF001', nama: 'Galatama Lele', jenisIkan: 'Lele', kapasitas: 20, harga: 50000, durasiJam: 3, sistem: 'SESI', status: 'TERSEDIA' },
-  // Ikan Mas Kiloan: buka terus 08:00-23:00, harga CONTOH per kg.
+  // DATA USAHA FINAL — hanya dua kolam ini yang canonical.
+  // Galatama Lele: SESI, tarif PER SESI PER PESERTA (bukan per jam), 3 jam per sesi.
+  { kode: 'KF001', nama: 'Galatama Lele', jenisIkan: 'Lele', kapasitas: 20, harga: 100000, durasiJam: 3, sistem: 'SESI', status: 'TERSEDIA' },
+  // Ikan Mas Kiloan: buka 08:00-23:00, tarif PER KG.
   { kode: 'KF003', nama: 'Ikan Mas Kiloan', jenisIkan: 'Mas', kapasitas: 30, harga: 35000, durasiJam: 1, sistem: 'KILOAN', jamBuka: '08:00', jamTutup: '23:00', status: 'TERSEDIA' },
 ];
 
