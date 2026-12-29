@@ -8,7 +8,7 @@ const request = require('supertest');
 const bcrypt = require('bcrypt');
 const app = require('../app');
 const sequelize = require('../config/database');
-const { applyMigrationsFase2 } = require('./helpers/migrateTestDb');
+const { applyMigrationsSemua } = require('./helpers/migrateTestDb');
 const { pastikanDbTest } = require('./helpers/guards');
 
 const User = require('../models/user');
@@ -38,7 +38,7 @@ async function login(email) {
 beforeAll(async () => {
   pastikanDbTest(sequelize);
   await sequelize.sync({ force: true }); // skema bersih dari model
-  await applyMigrationsFase2(sequelize); // CHECK constraint + unique index (sama seperti dev)
+  await applyMigrationsSemua(sequelize); // CHECK constraint + unique index (sama seperti dev)
 
   const hash = await bcrypt.hash(PW, 10);
   admin = await User.create({ kode: 'ADM01', name: 'Admin Test', email: 'admin.trx@test.local', password_hash: hash, role: 'ADMIN' });
@@ -106,14 +106,14 @@ describe('Booking: total_harga dihitung server', () => {
   });
 });
 
-describe('Transaksi: hak akses (hanya ADMIN)', () => {
+describe('Transaksi: hak akses (hanya KASIR, RBAC v3)', () => {
   it('customer POST transaksi -> 403', async () => {
     const res = await request(app).post('/api/transaksi').set(auth(tok.customer)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI' });
     expect(res.status).toBe(403);
   });
 
-  it('kasir POST transaksi -> 403', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI' });
+  it('admin POST transaksi -> 403', async () => {
+    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI' });
     expect(res.status).toBe(403);
   });
 
@@ -122,8 +122,8 @@ describe('Transaksi: hak akses (hanya ADMIN)', () => {
     expect(res.status).toBe(403);
   });
 
-  it('kasir GET transaksi -> 403', async () => {
-    const res = await request(app).get('/api/transaksi').set(auth(tok.kasir));
+  it('admin GET transaksi -> 403', async () => {
+    const res = await request(app).get('/api/transaksi').set(auth(tok.admin));
     expect(res.status).toBe(403);
   });
 
@@ -135,27 +135,27 @@ describe('Transaksi: hak akses (hanya ADMIN)', () => {
 
 describe('Transaksi: validasi input', () => {
   it('tanpa pesananId/bookingId -> 400', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ metodeBayar: 'TUNAI' });
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ metodeBayar: 'TUNAI' });
     expect(res.status).toBe(400);
   });
 
   it('pesananId dan bookingId sekaligus -> 400', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ pesananId: pesanan.id, bookingId: booking.id, metodeBayar: 'TUNAI' });
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ pesananId: pesanan.id, bookingId: booking.id, metodeBayar: 'TUNAI' });
     expect(res.status).toBe(400);
   });
 
   it('klien mengirim totalBayar -> 400 (total dihitung server)', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI', totalBayar: 1 });
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI', totalBayar: 1 });
     expect(res.status).toBe(400);
   });
 
   it('metode bayar selain TUNAI/TRANSFER (CASH) -> 400', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ pesananId: pesanan.id, metodeBayar: 'CASH' });
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ pesananId: pesanan.id, metodeBayar: 'CASH' });
     expect(res.status).toBe(400);
   });
 
   it('pesanan tidak ada -> 404', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ pesananId: 999999, metodeBayar: 'TUNAI' });
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ pesananId: 999999, metodeBayar: 'TUNAI' });
     expect(res.status).toBe(404);
   });
 });
@@ -163,8 +163,8 @@ describe('Transaksi: validasi input', () => {
 describe('Transaksi: catat pembayaran pesanan', () => {
   let trx;
 
-  it('admin catat transaksi pesanan -> 201, total dari pesanan, status BELUM_LUNAS', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI' });
+  it('kasir catat transaksi pesanan -> 201, total dari pesanan, status BELUM_LUNAS', async () => {
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI' });
     expect(res.status).toBe(201);
     expect(Number(res.body.data.totalBayar)).toBe(30000);
     expect(res.body.data.status).toBe('BELUM_LUNAS');
@@ -175,13 +175,13 @@ describe('Transaksi: catat pembayaran pesanan', () => {
   });
 
   it('pesanan yang sama tidak boleh ditransaksikan dua kali -> 400', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI' });
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ pesananId: pesanan.id, metodeBayar: 'TUNAI' });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/sudah punya transaksi/i);
   });
 
-  it('admin tandai LUNAS -> dibayar_pada terisi', async () => {
-    const res = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.admin)).send({ status: 'LUNAS' });
+  it('kasir tandai LUNAS -> dibayar_pada terisi', async () => {
+    const res = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.kasir)).send({ status: 'LUNAS', metodeBayar: 'TUNAI' });
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe('LUNAS');
     expect(res.body.data.dibayarPada).not.toBeNull();
@@ -190,7 +190,7 @@ describe('Transaksi: catat pembayaran pesanan', () => {
   });
 
   it('status tidak boleh mundur: LUNAS -> BELUM_LUNAS ditolak 400', async () => {
-    const res = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.admin)).send({ status: 'BELUM_LUNAS' });
+    const res = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.kasir)).send({ status: 'BELUM_LUNAS' });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/tidak bisa dikembalikan/i);
     const tersimpan = await Transaksi.findByPk(trx.id);
@@ -198,22 +198,22 @@ describe('Transaksi: catat pembayaran pesanan', () => {
     expect(tersimpan.dibayarPada).not.toBeNull();
   });
 
-  it('customer/kasir tandai LUNAS -> 403', async () => {
-    const c = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.customer)).send({ status: 'LUNAS' });
-    const k = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.kasir)).send({ status: 'LUNAS' });
+  it('customer/admin tandai LUNAS -> 403', async () => {
+    const c = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.customer)).send({ status: 'LUNAS', metodeBayar: 'TUNAI' });
+    const a = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.admin)).send({ status: 'LUNAS', metodeBayar: 'TUNAI' });
     expect(c.status).toBe(403);
-    expect(k.status).toBe(403);
+    expect(a.status).toBe(403);
   });
 
   it('status selain LUNAS/BELUM_LUNAS -> 400', async () => {
-    const res = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.admin)).send({ status: 'BATAL' });
+    const res = await request(app).patch(`/api/transaksi/${trx.id}/status`).set(auth(tok.kasir)).send({ status: 'BATAL' });
     expect(res.status).toBe(400);
   });
 });
 
 describe('Transaksi: catat pembayaran booking kolam', () => {
-  it('admin catat transaksi booking -> 201, total = booking.total_harga', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ bookingId: booking.id, metodeBayar: 'TRANSFER' });
+  it('kasir catat transaksi booking -> 201, total = booking.total_harga', async () => {
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ bookingId: booking.id, metodeBayar: 'TRANSFER' });
     expect(res.status).toBe(201);
     expect(Number(res.body.data.totalBayar)).toBe(50000);
     expect(res.body.data.pesananId).toBeNull();
@@ -221,42 +221,42 @@ describe('Transaksi: catat pembayaran booking kolam', () => {
   });
 
   it('booking yang sama tidak boleh ditransaksikan dua kali -> 400', async () => {
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ bookingId: booking.id, metodeBayar: 'TUNAI' });
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ bookingId: booking.id, metodeBayar: 'TUNAI' });
     expect(res.status).toBe(400);
   });
 });
 
 describe('Transaksi: filter daftar', () => {
   it('admin GET transaksi -> 200 dengan data', async () => {
-    const res = await request(app).get('/api/transaksi').set(auth(tok.admin));
+    const res = await request(app).get('/api/transaksi').set(auth(tok.kasir));
     expect(res.status).toBe(200);
     expect(res.body.data.length).toBeGreaterThanOrEqual(2);
   });
 
   it('filter status=LUNAS hanya mengembalikan yang lunas', async () => {
-    const res = await request(app).get('/api/transaksi?status=LUNAS').set(auth(tok.admin));
+    const res = await request(app).get('/api/transaksi?status=LUNAS').set(auth(tok.kasir));
     expect(res.status).toBe(200);
     expect(res.body.data.length).toBeGreaterThanOrEqual(1);
     expect(res.body.data.every((t) => t.status === 'LUNAS')).toBe(true);
   });
 
   it('filter metodeBayar=TRANSFER hanya TRANSFER', async () => {
-    const res = await request(app).get('/api/transaksi?metodeBayar=TRANSFER').set(auth(tok.admin));
+    const res = await request(app).get('/api/transaksi?metodeBayar=TRANSFER').set(auth(tok.kasir));
     expect(res.status).toBe(200);
     expect(res.body.data.every((t) => t.metodeBayar === 'TRANSFER')).toBe(true);
   });
 
   it('filter tanggal hari ini mengembalikan data; rentang lampau kosong', async () => {
-    const ada = await request(app).get(`/api/transaksi?dari=${HARI_INI}&sampai=${HARI_INI}`).set(auth(tok.admin));
+    const ada = await request(app).get(`/api/transaksi?dari=${HARI_INI}&sampai=${HARI_INI}`).set(auth(tok.kasir));
     expect(ada.status).toBe(200);
     expect(ada.body.data.length).toBeGreaterThanOrEqual(1);
-    const kosong = await request(app).get('/api/transaksi?dari=2000-01-01&sampai=2000-01-02').set(auth(tok.admin));
+    const kosong = await request(app).get('/api/transaksi?dari=2000-01-01&sampai=2000-01-02').set(auth(tok.kasir));
     expect(kosong.status).toBe(200);
     expect(kosong.body.data.length).toBe(0);
   });
 
   it('format tanggal filter salah -> 400', async () => {
-    const res = await request(app).get('/api/transaksi?dari=28-12-2026').set(auth(tok.admin));
+    const res = await request(app).get('/api/transaksi?dari=28-12-2026').set(auth(tok.kasir));
     expect(res.status).toBe(400);
   });
 });
@@ -266,7 +266,7 @@ describe('Transaksi: bukti bayar (opsional, hanya TRANSFER)', () => {
   let trxTunai;
 
   beforeAll(async () => {
-    const a = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ bookingId: bookingDua.id, metodeBayar: 'TRANSFER' });
+    const a = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ bookingId: bookingDua.id, metodeBayar: 'TRANSFER' });
     expect(a.status).toBe(201);
     trxTransfer = a.body.data;
 
@@ -274,7 +274,7 @@ describe('Transaksi: bukti bayar (opsional, hanya TRANSFER)', () => {
     const bookingTiga = await Booking.create({
       userId: customer.id, kolamId: kolam.id, tanggal: HARI, jamMulai: '18:00', jamSelesai: '19:00', totalHarga: 50000, status: 'DISETUJUI',
     });
-    const b = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ bookingId: bookingTiga.id, metodeBayar: 'TUNAI' });
+    const b = await request(app).post('/api/transaksi').set(auth(tok.kasir)).send({ bookingId: bookingTiga.id, metodeBayar: 'TUNAI' });
     expect(b.status).toBe(201);
     trxTunai = b.body.data;
   });
@@ -282,7 +282,7 @@ describe('Transaksi: bukti bayar (opsional, hanya TRANSFER)', () => {
   it('upload bukti ke transaksi TUNAI ditolak -> 400', async () => {
     const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
     const res = await request(app).post(`/api/transaksi/${trxTunai.id}/bukti`)
-      .set(auth(tok.admin))
+      .set(auth(tok.kasir))
       .attach('bukti', png, { filename: 'bukti.png', contentType: 'image/png' });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/TRANSFER/i);
@@ -291,20 +291,20 @@ describe('Transaksi: bukti bayar (opsional, hanya TRANSFER)', () => {
   it('upload bukti PNG ke transaksi TRANSFER -> 201, path tersimpan', async () => {
     const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
     const res = await request(app).post(`/api/transaksi/${trxTransfer.id}/bukti`)
-      .set(auth(tok.admin))
+      .set(auth(tok.kasir))
       .attach('bukti', png, { filename: 'bukti.png', contentType: 'image/png' });
     expect(res.status).toBe(201);
     expect(res.body.data.buktiBayar).toMatch(/^uploads\/transaksi\/bukti-.+\.png$/);
   });
 
   it('admin bisa unduh bukti -> 200', async () => {
-    const res = await request(app).get(`/api/transaksi/${trxTransfer.id}/bukti`).set(auth(tok.admin));
+    const res = await request(app).get(`/api/transaksi/${trxTransfer.id}/bukti`).set(auth(tok.kasir));
     expect(res.status).toBe(200);
   });
 
   it('file PDF ditolak -> 400', async () => {
     const res = await request(app).post(`/api/transaksi/${trxTransfer.id}/bukti`)
-      .set(auth(tok.admin))
+      .set(auth(tok.kasir))
       .attach('bukti', Buffer.from('%PDF-1.4'), { filename: 'bukti.pdf', contentType: 'application/pdf' });
     expect(res.status).toBe(400);
   });
@@ -312,7 +312,7 @@ describe('Transaksi: bukti bayar (opsional, hanya TRANSFER)', () => {
   it('file lebih dari 2 MB ditolak -> 400', async () => {
     const besar = Buffer.alloc(2 * 1024 * 1024 + 1024, 1);
     const res = await request(app).post(`/api/transaksi/${trxTransfer.id}/bukti`)
-      .set(auth(tok.admin))
+      .set(auth(tok.kasir))
       .attach('bukti', besar, { filename: 'besar.png', contentType: 'image/png' });
     expect(res.status).toBe(400);
   });
@@ -329,7 +329,7 @@ describe('Transaksi: bukti bayar (opsional, hanya TRANSFER)', () => {
 describe('Aturan database (migration)', () => {
   it('CHECK chk_transaksi_target menolak pesanan_id & booking_id dua-duanya NULL', async () => {
     await expect(
-      sequelize.query("INSERT INTO transaksi (metode_bayar, status, total_bayar, admin_id, created_at, updated_at) VALUES ('TUNAI','BELUM_LUNAS',1000,:admin, now(), now())", {
+      sequelize.query("INSERT INTO transaksi (metode_bayar, status, total_bayar, dicatat_oleh, created_at, updated_at) VALUES ('TUNAI','BELUM_LUNAS',1000,:admin, now(), now())", {
         replacements: { admin: admin.id },
       })
     ).rejects.toThrow(/chk_transaksi_target/);
@@ -337,7 +337,7 @@ describe('Aturan database (migration)', () => {
 
   it('CHECK chk_transaksi_target menolak dua-duanya terisi', async () => {
     await expect(
-      sequelize.query("INSERT INTO transaksi (pesanan_id, booking_id, metode_bayar, status, total_bayar, admin_id, created_at, updated_at) VALUES (:pid,:bid,'TUNAI','BELUM_LUNAS',1000,:admin, now(), now())", {
+      sequelize.query("INSERT INTO transaksi (pesanan_id, booking_id, metode_bayar, status, total_bayar, dicatat_oleh, created_at, updated_at) VALUES (:pid,:bid,'TUNAI','BELUM_LUNAS',1000,:admin, now(), now())", {
         replacements: { pid: pesanan.id, bid: booking.id, admin: admin.id },
       })
     ).rejects.toThrow(/chk_transaksi_target/);
@@ -345,7 +345,7 @@ describe('Aturan database (migration)', () => {
 
   it('unique index menolak transaksi kedua untuk pesanan yang sama', async () => {
     const err = await sequelize
-      .query("INSERT INTO transaksi (pesanan_id, metode_bayar, status, total_bayar, admin_id, created_at, updated_at) VALUES (:pid,'TUNAI','BELUM_LUNAS',1000,:admin, now(), now())", {
+      .query("INSERT INTO transaksi (pesanan_id, metode_bayar, status, total_bayar, dicatat_oleh, created_at, updated_at) VALUES (:pid,'TUNAI','BELUM_LUNAS',1000,:admin, now(), now())", {
         replacements: { pid: pesanan.id, admin: admin.id },
       })
       .then(() => null)

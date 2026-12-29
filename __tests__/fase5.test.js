@@ -18,6 +18,7 @@ const Booking = require('../models/booking');
 const KeranjangBelanja = require('../models/keranjang_belanja');
 const RefreshToken = require('../models/refreshToken');
 const { pastikanDbTest } = require('./helpers/guards');
+const { applyMigrationsSemua } = require('./helpers/migrateTestDb');
 
 const PW = 'Pass12345!';
 let admin;
@@ -40,6 +41,7 @@ async function login(email) {
 beforeAll(async () => {
   pastikanDbTest(sequelize);
   await sequelize.sync({ force: true });
+  await applyMigrationsSemua(sequelize);
   const hash = await bcrypt.hash(PW, 10);
   admin = await User.create({ kode: 'ADM1000', name: 'Admin F5', email: 'admin.f5@test.local', password_hash: hash, role: 'ADMIN' });
   customer = await User.create({ kode: 'CUS1000', name: 'Cust F5', email: 'cust.f5@test.local', password_hash: hash, role: 'CUSTOMER' });
@@ -111,7 +113,7 @@ describe('Logout mencabut refresh token (REQ-AUTH-7)', () => {
 describe('Alur status booking (REQ-BKG-9)', () => {
   const ubah = (id, status) => request(app)
     .patch(`/api/bookings/${id}/status`)
-    .set(auth(tok.admin))
+    .set(auth(tok.kasir))
     .send({ status });
 
   it('PENDING -> DISETUJUI -> BERLANGSUNG -> SELESAI diterima', async () => {

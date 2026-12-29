@@ -71,7 +71,7 @@ beforeAll(async () => {
   await DetailPesanan.create({ pesananId: pesananB.id, produkKantinId: 1, jumlah: 1, hargaSatuan: 10000 });
   await Transaksi.create({
     kode: 'TRX901', pesananId: pesananB.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS',
-    totalBayar: 10000, adminId: admin.id,
+    totalBayar: 10000, dicatatOleh: admin.id,
   });
 });
 

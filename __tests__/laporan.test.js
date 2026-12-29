@@ -8,7 +8,7 @@ const { Op } = require('sequelize');
 const app = require('../app');
 const sequelize = require('../config/database');
 const { pastikanDbTest } = require('./helpers/guards');
-const { applyMigrationsFase2 } = require('./helpers/migrateTestDb');
+const { applyMigrationsSemua } = require('./helpers/migrateTestDb');
 
 const User = require('../models/user');
 const Kolam = require('../models/kolam');
@@ -39,7 +39,7 @@ async function buatTransaksi({ total, metode, status, dibayarPada, bookingId }) 
     status,
     totalBayar: total,
     dibayarPada,
-    adminId: admin.id,
+    dicatatOleh: admin.id,
   });
 }
 
@@ -48,7 +48,7 @@ const hariIni = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10
 beforeAll(async () => {
   pastikanDbTest(sequelize);
   await sequelize.sync({ force: true });
-  await applyMigrationsFase2(sequelize); // CHECK constraint + unique index transaksi
+  await applyMigrationsSemua(sequelize); // CHECK constraint + unique index transaksi
 
   const hash = await bcrypt.hash(PW, 10);
   admin = await User.create({ kode: 'ADM01', name: 'Admin Laporan', email: 'admin.lap@test.local', password_hash: hash, role: 'ADMIN' });
@@ -204,11 +204,21 @@ describe('Fase 3: laporan pendapatan per periode', () => {
     expect(res.status).toBe(400);
   });
 
-  it('default tanpa parameter memakai bulan berjalan', async () => {
+  it('default tanpa parameter memakai 7 hari terakhir (dashboard admin)', async () => {
     const res = await request(app).get('/api/laporan/pendapatan').set(auth(tok.admin));
     expect(res.status).toBe(200);
-    expect(res.body.data.dari.slice(8)).toBe('01');
     expect(res.body.data.sampai).toBe(hariIni);
+    const akhir = new Date(`${hariIni}T00:00:00Z`);
+    const awal = new Date(akhir);
+    awal.setUTCDate(awal.getUTCDate() - 6);
+    expect(res.body.data.dari).toBe(awal.toISOString().slice(0, 10));
+    expect(res.body.data.deretHarian.length).toBe(7);
+  });
+
+  it('rentang lebih dari 90 hari ditolak 400', async () => {
+    const res = await request(app).get('/api/laporan/pendapatan?dari=2026-01-01&sampai=2026-12-31').set(auth(tok.admin));
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/maksimal 90 hari/i);
   });
 });
 

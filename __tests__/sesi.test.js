@@ -270,7 +270,7 @@ describe('Booking kolam KILOAN (jam operasional 08:00-23:00)', () => {
       .send({ kolamId: kolamKiloan.id, tanggal: '2027-01-04', jamMulai: '15:00' });
     expect(booking.status).toBe(201);
 
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin))
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir))
       .send({ bookingId: booking.body.data.id, metodeBayar: 'TUNAI', beratKg: 2 });
     expect(res.status).toBe(201);
     expect(Number(res.body.data.beratKg)).toBe(2);
@@ -283,7 +283,7 @@ describe('Booking kolam KILOAN (jam operasional 08:00-23:00)', () => {
     expect(booking.status).toBe(201);
     // total normal (60000 x 3.5 jam) -> transaksi boleh; total 0 dipaksa lewat DB untuk uji aturan
     await Booking.update({ totalHarga: 0 }, { where: { id: booking.body.data.id } });
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin))
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir))
       .send({ bookingId: booking.body.data.id, metodeBayar: 'TUNAI' });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/belum punya total/i);

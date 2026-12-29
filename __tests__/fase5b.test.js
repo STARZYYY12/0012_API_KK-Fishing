@@ -96,7 +96,7 @@ describe('Transaksi KILOAN: berat_kg dan total dari server', () => {
     booking = await bookingKiloan(customer.id);
   });
 
-  const catat = (body, token = tok.admin) => request(app)
+  const catat = (body, token = tok.kasir) => request(app)
     .post('/api/transaksi').set(auth(token)).send(body);
 
   it('total = berat x harga per kg (2,5 kg x Rp35.000 = Rp87.500)', async () => {
@@ -139,8 +139,8 @@ describe('Transaksi KILOAN: berat_kg dan total dari server', () => {
     expect(Number(res.body.data.totalBayar)).toBe(105000);
   });
 
-  it('Kasir dan Customer 403 mencatat transaksi berat', async () => {
-    expect((await catat({ bookingId: booking.id, metodeBayar: 'TUNAI', beratKg: 2 }, tok.kasir)).status).toBe(403);
+  it('Admin dan Customer 403 mencatat transaksi berat', async () => {
+    expect((await catat({ bookingId: booking.id, metodeBayar: 'TUNAI', beratKg: 2 }, tok.admin)).status).toBe(403);
     expect((await catat({ bookingId: booking.id, metodeBayar: 'TUNAI', beratKg: 2 }, tok.customer)).status).toBe(403);
   });
 });
@@ -149,14 +149,14 @@ describe('Trigger database untuk berat_kg (migration Fase 5)', () => {
   it('INSERT langsung booking KILOAN tanpa berat ditolak DB (23514)', async () => {
     const booking = await bookingKiloan(customer.id);
     await expect(Transaksi.create({
-      bookingId: booking.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS', totalBayar: 0, adminId: admin.id,
+      bookingId: booking.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS', totalBayar: 0, dicatatOleh: admin.id,
     })).rejects.toMatchObject({ parent: { code: '23514' } });
   });
 
   it('INSERT langsung booking SESI dengan berat ditolak DB (23514)', async () => {
     const booking = await bookingSesi(customer.id);
     await expect(Transaksi.create({
-      bookingId: booking.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS', totalBayar: 100000, beratKg: 2, adminId: admin.id,
+      bookingId: booking.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS', totalBayar: 100000, beratKg: 2, dicatatOleh: admin.id,
     })).rejects.toMatchObject({ parent: { code: '23514' } });
   });
 
@@ -166,14 +166,14 @@ describe('Trigger database untuk berat_kg (migration Fase 5)', () => {
       bookingId: booking.id, kolamId: kolamSesi.id, userId: customer.id, nomorLapak: 1, totalHarga: 20000,
     });
     await expect(Transaksi.create({
-      pesananId: pesanan.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS', totalBayar: 20000, beratKg: 1, adminId: admin.id,
+      pesananId: pesanan.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS', totalBayar: 20000, beratKg: 1, dicatatOleh: admin.id,
     })).rejects.toMatchObject({ parent: { code: '23514' } });
   });
 
   it('berat nol ditolak CHECK chk_transaksi_berat_positif (23514)', async () => {
     const booking = await bookingKiloan(customer.id);
     await expect(Transaksi.create({
-      bookingId: booking.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS', totalBayar: 0, beratKg: 0, adminId: admin.id,
+      bookingId: booking.id, metodeBayar: 'TUNAI', status: 'BELUM_LUNAS', totalBayar: 0, beratKg: 0, dicatatOleh: admin.id,
     })).rejects.toMatchObject({ parent: { code: '23514' } });
   });
 });
@@ -181,12 +181,12 @@ describe('Trigger database untuk berat_kg (migration Fase 5)', () => {
 describe('Transaksi booking SESI menolak berat', () => {
   it('beratKg pada booking SESI ditolak 400 dan berat tidak tersimpan', async () => {
     const booking = await bookingSesi(customer.id);
-    const res = await request(app).post('/api/transaksi').set(auth(tok.admin))
+    const res = await request(app).post('/api/transaksi').set(auth(tok.kasir))
       .send({ bookingId: booking.id, metodeBayar: 'TUNAI', beratKg: 2 });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/hanya untuk transaksi booking kolam kiloan/i);
 
-    const ok = await request(app).post('/api/transaksi').set(auth(tok.admin))
+    const ok = await request(app).post('/api/transaksi').set(auth(tok.kasir))
       .send({ bookingId: booking.id, metodeBayar: 'TUNAI' });
     expect(ok.status).toBe(201);
     expect(ok.body.data.beratKg).toBeNull();

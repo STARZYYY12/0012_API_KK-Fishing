@@ -9,7 +9,7 @@ const bcrypt = require('bcrypt');
 const app = require('../app');
 const sequelize = require('../config/database');
 const { pastikanDbTest } = require('./helpers/guards');
-const { applyMigrationsFase2 } = require('./helpers/migrateTestDb');
+const { applyMigrationsSemua } = require('./helpers/migrateTestDb');
 
 const User = require('../models/user');
 const Kolam = require('../models/kolam');
@@ -40,7 +40,7 @@ async function login(email) {
 beforeAll(async () => {
   pastikanDbTest(sequelize);
   await sequelize.sync({ force: true });
-  await applyMigrationsFase2(sequelize);
+  await applyMigrationsSemua(sequelize);
 
   const hash = await bcrypt.hash(PW, 10);
   admin = await User.create({ kode: 'ADM01', name: 'Admin Upload', email: 'admin.up@test.local', password_hash: hash, role: 'ADMIN' });
@@ -157,12 +157,12 @@ describe('Bukti bayar: file dilayani lewat URL', () => {
   let trx;
 
   it('transaksi TRANSFER + upload bukti -> path /uploads/transaksi/... dan bisa diakses', async () => {
-    const buat = await request(app).post('/api/transaksi').set(auth(tok.admin))
+    const buat = await request(app).post('/api/transaksi').set(auth(tok.kasir))
       .send({ bookingId: booking.id, metodeBayar: 'TRANSFER' });
     expect(buat.status).toBe(201);
     trx = buat.body.data;
 
-    const up = await request(app).post(`/api/transaksi/${trx.id}/bukti`).set(auth(tok.admin))
+    const up = await request(app).post(`/api/transaksi/${trx.id}/bukti`).set(auth(tok.kasir))
       .attach('bukti', PNG, { filename: 'bukti.png', contentType: 'image/png' });
     expect(up.status).toBe(201);
     expect(up.body.data.buktiBayar).toMatch(/^uploads\/transaksi\/bukti-\d+-[a-f0-9]+\.png$/);
@@ -171,10 +171,10 @@ describe('Bukti bayar: file dilayani lewat URL', () => {
     const statis = await request(app).get(`/${up.body.data.buktiBayar}`);
     expect(statis.status).toBe(200);
 
-    const adminLihat = await request(app).get(`/api/transaksi/${trx.id}/bukti`).set(auth(tok.admin));
-    expect(adminLihat.status).toBe(200);
-
     const kasirLihat = await request(app).get(`/api/transaksi/${trx.id}/bukti`).set(auth(tok.kasir));
-    expect(kasirLihat.status).toBe(403);
+    expect(kasirLihat.status).toBe(200);
+
+    const adminLihat = await request(app).get(`/api/transaksi/${trx.id}/bukti`).set(auth(tok.admin));
+    expect(adminLihat.status).toBe(403);
   });
 });

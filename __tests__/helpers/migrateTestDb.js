@@ -12,6 +12,7 @@ const MIGRATIONS_FASE2 = [
 // Migration yang menambah aturan baru (berat_kg transaksi kiloan, nomor_lapak pesanan).
 const MIGRATIONS_FASE5 = [
   '20261229_fase5_berat_lapak.sql',
+  '20261229_fase5b_rbac_v3.sql',
 ];
 
 async function jalankanDaftar(sequelize, daftar) {

@@ -61,7 +61,7 @@ afterAll(async () => {
   await sequelize.close();
 });
 
-describe('Booking cancel: beda per role', () => {
+describe('Booking cancel: KASIR & CUSTOMER (RBAC v3)', () => {
   it('customer cancel PENDING miliknya -> 200 DIBATALKAN', async () => {
     const b = await mkBooking(customer.id, 'PENDING');
     const res = await request(app).patch(`/api/bookings/${b.id}/cancel`).set(auth(tok.customer));
@@ -73,20 +73,20 @@ describe('Booking cancel: beda per role', () => {
     const res = await request(app).patch(`/api/bookings/${b.id}/cancel`).set(auth(tok.customer));
     expect(res.status).toBe(400);
   });
-  it('admin cancel DISETUJUI -> 200 DIBATALKAN', async () => {
+  it('kasir cancel DISETUJUI -> 200 DIBATALKAN', async () => {
     const b = await mkBooking(customer.id, 'DISETUJUI');
-    const res = await request(app).patch(`/api/bookings/${b.id}/cancel`).set(auth(tok.admin));
+    const res = await request(app).patch(`/api/bookings/${b.id}/cancel`).set(auth(tok.kasir));
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe('DIBATALKAN');
   });
-  it('admin cancel BERLANGSUNG -> 400', async () => {
+  it('kasir cancel BERLANGSUNG -> 400', async () => {
     const b = await mkBooking(customer.id, 'BERLANGSUNG');
-    const res = await request(app).patch(`/api/bookings/${b.id}/cancel`).set(auth(tok.admin));
+    const res = await request(app).patch(`/api/bookings/${b.id}/cancel`).set(auth(tok.kasir));
     expect(res.status).toBe(400);
   });
-  it('kasir cancel booking -> 403', async () => {
+  it('admin cancel booking -> 403 (hanya memantau)', async () => {
     const b = await mkBooking(customer.id, 'PENDING');
-    const res = await request(app).patch(`/api/bookings/${b.id}/cancel`).set(auth(tok.kasir));
+    const res = await request(app).patch(`/api/bookings/${b.id}/cancel`).set(auth(tok.admin));
     expect(res.status).toBe(403);
   });
 });
@@ -157,17 +157,17 @@ describe('Tulis kolam: admin only', () => {
   });
 });
 
-describe('Ubah status booking: hanya ADMIN', () => {
-  it('kasir ubah status booking -> 403 (status tidak berubah)', async () => {
+describe('Ubah status booking: hanya KASIR (RBAC v3)', () => {
+  it('admin ubah status booking -> 403 (status tidak berubah)', async () => {
     const b = await mkBooking(customer.id, 'PENDING');
-    const res = await request(app).patch(`/api/bookings/${b.id}/status`).set(auth(tok.kasir)).send({ status: 'DISETUJUI' });
+    const res = await request(app).patch(`/api/bookings/${b.id}/status`).set(auth(tok.admin)).send({ status: 'DISETUJUI' });
     expect(res.status).toBe(403);
     const cek = await Booking.findByPk(b.id);
     expect(cek.status).toBe('PENDING');
   });
-  it('admin setujui booking PENDING -> 200 DISETUJUI', async () => {
+  it('kasir setujui booking PENDING -> 200 DISETUJUI', async () => {
     const b = await mkBooking(customer.id, 'PENDING');
-    const res = await request(app).patch(`/api/bookings/${b.id}/status`).set(auth(tok.admin)).send({ status: 'DISETUJUI' });
+    const res = await request(app).patch(`/api/bookings/${b.id}/status`).set(auth(tok.kasir)).send({ status: 'DISETUJUI' });
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe('DISETUJUI');
   });
