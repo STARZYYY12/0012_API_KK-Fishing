@@ -50,8 +50,10 @@ Index: `refresh_tokens_pkey`, `refresh_tokens_token_key`
 | harga | numeric | TIDAK | 0 |
 | durasi_jam | integer | TIDAK | 1 |
 | sistem | varchar | TIDAK | 'SESI'::character varying |
+| jam_buka | time | ya | - |
+| jam_tutup | time | ya | - |
 
-Constraint: `chk_kolam_durasi` (CHECK (((durasi_jam >= 1) AND (durasi_jam <= 24)))); `chk_kolam_sistem` (CHECK (((sistem)::text = ANY ((ARRAY['SESI'::character varying, 'KILOAN'::character varying])::text[])))); `kolam_kode_key` (UNIQUE (kode)); `kolam_pkey` (PRIMARY KEY (id))
+Constraint: `chk_kolam_durasi` (CHECK (((durasi_jam >= 1) AND (durasi_jam <= 24)))); `chk_kolam_jam_operasional` (CHECK (((((sistem)::text = 'KILOAN'::text) AND (jam_buka IS NOT NULL) AND (jam_tutup IS NOT NULL) AND (jam_buka < jam_tutup)) OR (((sistem)::text = 'SESI'::text) AND (jam_buka IS NULL) AND (jam_tutup IS NULL))))); `chk_kolam_sistem` (CHECK (((sistem)::text = ANY ((ARRAY['SESI'::character varying, 'KILOAN'::character varying])::text[])))); `kolam_kode_key` (UNIQUE (kode)); `kolam_pkey` (PRIMARY KEY (id))
 
 Index: `kolam_kode_key`, `kolam_pkey`
 

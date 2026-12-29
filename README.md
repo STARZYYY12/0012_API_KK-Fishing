@@ -45,6 +45,7 @@ Server berjalan di `http://localhost:3000`.
 | PUT | `/api/kolam/:id` | Update kolam (harga, durasi, sistem ikut) | Bearer ADMIN |
 | DELETE | `/api/kolam/:id` | Hapus kolam | Bearer ADMIN |
 | GET | `/api/kolam/:kolamId/sesi` | Jadwal sesi mancing satu kolam | — |
+| GET | `/api/kolam/:id/ketersediaan?tanggal=` | Jam sesi / jam buka-tutup + jumlah terisi + sisa kuota | — |
 | POST | `/api/kolam/:kolamId/sesi` | Tambah sesi (mis. Sesi 1 14:00–17:00) | Bearer ADMIN |
 | PUT | `/api/kolam/:kolamId/sesi/:id` | Ubah jam / nama / aktif sesi | Bearer ADMIN |
 | DELETE | `/api/kolam/:kolamId/sesi/:id` | Hapus sesi | Bearer ADMIN |
@@ -104,13 +105,17 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
    cd "D:/COOLYEAh/SEMESTER 5/PAM/KK-Fishing-Backend"
    npm run seed        # idempotent, aman dijalankan berulang, ditolak di NODE_ENV=production
    ```
-   Membuat: 1 ADMIN, 1 KASIR, 2 kolam (dengan tarif/jam), 2 kategori, 5 produk kantin.
+   Membuat: 1 ADMIN, 1 KASIR, kolam **Galatama Lele** (SESI, 2 sesi harian) dan
+   **Ikan Mas Kiloan** (KILOAN, 08:00–23:00), 2 kategori, 5 produk kantin.
+   Kredensial staf **diambil dari `.env`** (tidak ada password di kode maupun di repo):
    ```
-   ADMIN  admin@kkfishing.com / Admingacor
-   KASIR  kasir@kkfishing.com / Kasirgacor
+   ADMIN_EMAIL=...   ADMIN_PASSWORD=...
+   KASIR_EMAIL=...   KASIR_PASSWORD=...
    ```
-   Seed bersifat idempotent dan **ikut menyetel ulang password** kedua akun demo ini —
-   kalau lupa password, cukup jalankan `npm run seed` lagi.
+   Seed bersifat idempotent dan menyinkronkan password dari `.env` — kalau lupa password,
+   ubah `.env` lalu jalankan `npm run seed` lagi.
+   Harga & kapasitas di seed adalah **CONTOH** (Galatama Lele Rp50.000/jam, Ikan Mas
+   Kiloan Rp35.000/kg) dan bisa diubah Admin lewat aplikasi.
 2. **Lewat aplikasi** — daftar di layar Register selalu menjadi CUSTOMER. Akun ADMIN/KASIR
    dibuat oleh ADMIN di menu **Akun Staf** (atau `POST /api/users`).
 
@@ -135,6 +140,7 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 | 24 | Fase 4: akun staf + customer read-only, profil (ubah nama), upload foto produk & bukti bayar via `/uploads` (138 tes) | ✅ |
 | 25 | Detail kolam: `durasi_jam` (durasi per sesi), validasi jenis pemancingan/lapak/harga/durasi + 17 tes baru (155 tes) | ✅ |
 | 26 | Sistem kolam SESI/KILOAN + jadwal sesi mancing yang ditentukan admin (`sesi_kolam`) + aturan booking per sesi (183 tes) | ✅ |
+| 27 | Jam operasional kolam KILOAN (`jam_buka`/`jam_tutup`), aturan waktu booking WIB, kuota sesi + endpoint ketersediaan, seed kredensial dari `.env` (208 tes) | ✅ |
 
 ## Catatan
 
@@ -160,9 +166,16 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
     dari sesi (jam kiriman klien diabaikan), total = `kolam.harga` × durasi sesi.
   - Sesi aktif tidak boleh bertabrakan (divalidasi di controller, bukan hanya constraint).
   - Satu customer tidak boleh punya dua booking di sesi + tanggal yang sama.
-  - Kolam `SESI` lama yang belum punya sesi tetap bisa booking manual (kompatibel data Fase 2).
-  - Kolam `KILOAN`: kirim `jamMulai` saja; jam selesai diisi server (+1 jam), `total_harga = 0`,
-    dan transaksi booking kiloan boleh bernilai 0 (biaya nyata dari timbangan kg di kasir).
+  - Kolam `KILOAN`: `jam_buka`/`jam_tutup` wajib (CHECK di DB), `sesi_id` tidak dipakai,
+    `jam_mulai` (jam kedatangan) opsional dan harus di dalam jam operasional, `jam_selesai` NULL,
+    `total_harga = 0` (bayar per kg di kasir). Booking hari ini setelah `jam_tutup` ditolak.
+  - Semua aturan waktu memakai **Asia/Jakarta (WIB)** dan bisa dibekukan di tes lewat `WAKTU_UJI`.
+  - Kuota sesi: `sesi_kolam.kuota` (NULL = `kolam.kapasitas`, 0 = tanpa batas); sesi penuh ditolak.
+  - `GET /api/kolam/:id/ketersediaan?tanggal=` mengembalikan jam sesi / jam buka-tutup,
+    `terisi`, `sisaKuota`, `bisaDipesan`, dan `alasan` (mis. "sesi sudah dimulai").
+  - **Perubahan perilaku:** kolam sistem SESI **wajib** `sesiId`, jalur booking manual lama
+    dihapus. Kolam lama tanpa jadwal sesi (mis. KF002 di DB dev) harus diberi sesi oleh Admin.
+  - Catatan lengkap: `docs/perubahan-sesi-kiloan.md`.
 - **GET /api/kolam tetap publik (tanpa token)** — dipakai layar Booking customer untuk memilih kolam.
 - **Penamaan endpoint akun (Fase 4):** akun staf tetap di `/api/users` (sudah dipakai Android + 17 tes, sesuai pola `/api/<resource>`), daftar customer baru di `/api/customers`. Tidak dibuat alias `/api/staff` supaya tidak ada dua route untuk fungsi yang sama.
 - **Akun nonaktif:** login ditolak 403, dan `POST /api/auth/refresh` juga 403 + refresh token dihapus (sesi tidak bisa diperpanjang).
