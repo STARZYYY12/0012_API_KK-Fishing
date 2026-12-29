@@ -1,5 +1,6 @@
 const Booking = require('../models/booking');
 const Kolam = require('../models/kolam');
+const User = require('../models/user');
 const SesiKolam = require('../models/sesi_kolam');
 const { Op } = require('sequelize');
 const { parseJam } = require('../utils/bookingTotal');
@@ -10,11 +11,68 @@ const deny = (res) => res.status(403).json({ success: false, message: 'Akses dit
 exports.getAll = async (req, res) => {
   try {
     // SRS 4.3: booking = Customer(miliknya), Admin(semua).
+    // Filter: ?search= (kode / nama customer / nama kolam), ?status=, ?tanggal=YYYY-MM-DD
     const where = req.user.role === 'CUSTOMER' ? { userId: req.user.id } : {};
-    const data = await Booking.findAll({ where });
-    res.json({ success: true, data });
+
+    if (req.query.status !== undefined) {
+      const daftar = ['PENDING', 'DISETUJUI', 'BERLANGSUNG', 'SELESAI', 'DIBATALKAN'];
+      if (!daftar.includes(req.query.status)) {
+        return res.status(400).json({ success: false, message: 'status harus salah satu: ' + daftar.join(', ') });
+      }
+      where.status = req.query.status;
+    }
+    if (req.query.tanggal !== undefined) {
+      if (!tanggalValid(req.query.tanggal)) {
+        return res.status(400).json({ success: false, message: 'Format tanggal harus YYYY-MM-DD' });
+      }
+      where.tanggal = req.query.tanggal;
+    }
+
+    const kata = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    if (kata) {
+      const pola = '%' + kata + '%';
+      const kolamCocok = await Kolam.findAll({
+        where: { nama: { [Op.iLike]: pola } },
+        attributes: ['id'],
+      });
+      const atau = [{ kode: { [Op.iLike]: pola } }];
+      if (kolamCocok.length) atau.push({ kolamId: { [Op.in]: kolamCocok.map((k) => k.id) } });
+      // Nama customer hanya dicari oleh ADMIN; customer tetap terkunci pada userId-nya.
+      if (req.user.role !== 'CUSTOMER') {
+        const userCocok = await User.findAll({
+          where: { name: { [Op.iLike]: pola } },
+          attributes: ['id'],
+        });
+        if (userCocok.length) atau.push({ userId: { [Op.in]: userCocok.map((u) => u.id) } });
+      }
+      where[Op.or] = atau;
+    }
+
+    const data = await Booking.findAll({ where, order: [['id', 'DESC']] });
+
+    // Tambahkan nama kolam & customer supaya daftar bisa dicari/dibaca tanpa request lain.
+    const kolamIds = [...new Set(data.map((b) => b.kolamId))];
+    const userIds = [...new Set(data.map((b) => b.userId))];
+    const kolams = kolamIds.length ? await Kolam.findAll({ where: { id: { [Op.in]: kolamIds } } }) : [];
+    const users = userIds.length
+      ? await User.findAll({ where: { id: { [Op.in]: userIds } }, attributes: ['id', 'name', 'email'] })
+      : [];
+    const petaKolam = new Map(kolams.map((k) => [k.id, k]));
+    const petaUser = new Map(users.map((u) => [u.id, u]));
+
+    const hasil = data.map((b) => {
+      const json = b.toJSON();
+      const kolam = petaKolam.get(b.kolamId);
+      const pemilik = petaUser.get(b.userId);
+      json.kolamNama = kolam ? kolam.nama : null;
+      json.kolamSistem = kolam ? kolam.sistem : null;
+      json.customerNama = pemilik ? pemilik.name : null;
+      return json;
+    });
+    res.json({ success: true, data: hasil });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/bookingController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -25,7 +83,8 @@ exports.getById = async (req, res) => {
     if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/bookingController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -145,7 +204,8 @@ exports.create = async (req, res) => {
     });
     res.status(201).json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/bookingController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -183,7 +243,8 @@ exports.updateStatus = async (req, res) => {
     await data.update({ status: statusBaru });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/bookingController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -208,6 +269,7 @@ exports.cancel = async (req, res) => {
     await data.update({ status: 'DIBATALKAN' });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/bookingController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };

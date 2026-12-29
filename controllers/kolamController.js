@@ -1,11 +1,29 @@
 const Kolam = require('../models/kolam');
+const { Op } = require('sequelize');
 
 exports.getAll = async (req, res) => {
   try {
-    const data = await Kolam.findAll();
+    // REQ-KOL-5: pencarian nama/jenis ikan + filter status.
+    const { search, status } = req.query;
+    const where = {};
+    const kata = typeof search === 'string' ? search.trim() : '';
+    if (kata) {
+      where[Op.or] = [
+        { nama: { [Op.iLike]: '%' + kata + '%' } },
+        { jenisIkan: { [Op.iLike]: '%' + kata + '%' } },
+      ];
+    }
+    if (status !== undefined) {
+      if (!STATUS_VALID.includes(status)) {
+        return res.status(400).json({ success: false, message: 'status harus salah satu dari: ' + STATUS_VALID.join(', ') });
+      }
+      where.status = status;
+    }
+    const data = await Kolam.findAll({ where, order: [['id', 'ASC']] });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/kolamController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -15,7 +33,8 @@ exports.getById = async (req, res) => {
     if (!data) return res.status(404).json({ success: false, message: 'Kolam tidak ditemukan' });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/kolamController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -119,7 +138,8 @@ exports.create = async (req, res) => {
     if (err.name === 'SequelizeDatabaseError' && err.parent && err.parent.code === '23514') {
       return res.status(400).json({ success: false, message: 'data kolam melanggar aturan jam operasional' });
     }
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/kolamController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -140,7 +160,8 @@ exports.update = async (req, res) => {
     if (err.name === 'SequelizeDatabaseError' && err.parent && err.parent.code === '23514') {
       return res.status(400).json({ success: false, message: 'data kolam melanggar aturan jam operasional' });
     }
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/kolamController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -148,9 +169,21 @@ exports.delete = async (req, res) => {
   try {
     const data = await Kolam.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Kolam tidak ditemukan' });
+    // REQ-KOL-4: kolam yang masih punya booking aktif tidak boleh dihapus.
+    const Booking = require('../models/booking');
+    const aktif = await Booking.count({
+      where: { kolamId: data.id, status: ['PENDING', 'DISETUJUI', 'BERLANGSUNG'] },
+    });
+    if (aktif > 0) {
+      return res.status(409).json({
+        success: false,
+        message: `Kolam masih punya ${aktif} booking aktif; selesaikan atau batalkan dulu`,
+      });
+    }
     await data.destroy();
     res.json({ success: true, message: 'Kolam dihapus' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/kolamController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
