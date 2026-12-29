@@ -66,6 +66,12 @@ exports.create = async (req, res) => {
     if (jam.error) return gagal(res, 400, jam.error);
 
     const aktif = isAktif === undefined ? true : Boolean(isAktif);
+    // Kuota peserta sesi (opsional; null = pakai kolam.kapasitas).
+    const { kuota } = req.body;
+    if (kuota !== undefined && kuota !== null) {
+      const q = Number(kuota);
+      if (!Number.isInteger(q) || q < 1 || q > 10000) return gagal(res, 400, 'kuota harus bilangan bulat 1-10000');
+    }
     if (aktif && (await bertabrakan(kolam.id, jam.mulai, jam.selesai, null))) {
       return gagal(res, 400, 'jam sesi bertabrakan dengan sesi lain yang aktif di kolam ini');
     }
@@ -76,6 +82,7 @@ exports.create = async (req, res) => {
       jamMulai,
       jamSelesai,
       isAktif: aktif,
+      kuota: kuota === undefined ? null : kuota,
     });
     return res.status(201).json({ success: true, data });
   } catch (err) {
@@ -108,7 +115,18 @@ exports.update = async (req, res) => {
       return gagal(res, 400, 'jam sesi bertabrakan dengan sesi lain yang aktif di kolam ini');
     }
 
-    await data.update({ nama, jamMulai, jamSelesai, isAktif: aktif });
+    let kuota = data.kuota;
+    if (req.body.kuota !== undefined) {
+      if (req.body.kuota === null) {
+        kuota = null;
+      } else {
+        const q = Number(req.body.kuota);
+        if (!Number.isInteger(q) || q < 1 || q > 10000) return gagal(res, 400, 'kuota harus bilangan bulat 1-10000');
+        kuota = q;
+      }
+    }
+
+    await data.update({ nama, jamMulai, jamSelesai, isAktif: aktif, kuota });
     return res.json({ success: true, data });
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
