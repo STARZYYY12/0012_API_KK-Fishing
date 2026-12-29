@@ -9,6 +9,8 @@ const Kolam = sequelize.define('Kolam', {
   kapasitas: { type: DataTypes.INTEGER, defaultValue: 0 },
   // Tarif sewa per jam (Fase 2): dipakai menghitung booking.total_harga.
   harga: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
+  // Durasi standar satu sesi sewa (jam). Dipakai Android untuk mengisi jam selesai.
+  durasiJam: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
   status: { type: DataTypes.ENUM('TERSEDIA', 'PENGGUNAAN', 'TERPAKAI'), defaultValue: 'TERSEDIA' },
 }, {
   tableName: 'kolam',
