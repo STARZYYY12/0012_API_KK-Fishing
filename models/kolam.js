@@ -13,6 +13,9 @@ const Kolam = sequelize.define('Kolam', {
   durasiJam: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
   // SESI = jadwal sesi tetap yang ditentukan admin; KILOAN = buka terus, bayar per kg.
   sistem: { type: DataTypes.ENUM('SESI', 'KILOAN'), allowNull: false, defaultValue: 'SESI' },
+  // Jam operasional (hanya kolam KILOAN; NULL untuk SESI — dijaga CHECK di database).
+  jamBuka: { type: DataTypes.TIME },
+  jamTutup: { type: DataTypes.TIME },
   status: { type: DataTypes.ENUM('TERSEDIA', 'PENGGUNAAN', 'TERPAKAI'), defaultValue: 'TERSEDIA' },
 }, {
   tableName: 'kolam',

@@ -10,6 +10,8 @@ const SesiKolam = sequelize.define('SesiKolam', {
   jamMulai: { type: DataTypes.TIME, allowNull: false },
   jamSelesai: { type: DataTypes.TIME, allowNull: false },
   isAktif: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  // Kuota peserta sesi; NULL berarti memakai kolam.kapasitas.
+  kuota: { type: DataTypes.INTEGER },
 }, {
   tableName: 'sesi_kolam',
   underscored: true,
