@@ -23,9 +23,20 @@ const awalBulanIni = () => `${tanggalHariIni().slice(0, 7)}-01`;
 
 // Validasi rentang tanggal dari query (?dari=YYYY-MM-DD&sampai=YYYY-MM-DD).
 // Default: dari = awal bulan berjalan, sampai = hari ini.
-function rentang(req, res) {
-  const dari = req.query.dari === undefined ? awalBulanIni() : String(req.query.dari);
+// opsi.defaultHari: bila diisi, default dari = (defaultHari-1) hari sebelum sampai.
+// opsi.maksHari: batas panjang rentang (ditolak 400 bila lebih).
+function rentang(req, res, opsi = {}) {
   const sampai = req.query.sampai === undefined ? tanggalHariIni() : String(req.query.sampai);
+  let dari;
+  if (req.query.dari !== undefined) {
+    dari = String(req.query.dari);
+  } else if (opsi.defaultHari) {
+    const mundur = new Date(`${sampai}T00:00:00Z`);
+    mundur.setUTCDate(mundur.getUTCDate() - (opsi.defaultHari - 1));
+    dari = mundur.toISOString().slice(0, 10);
+  } else {
+    dari = awalBulanIni();
+  }
 
   if (!POLA_TANGGAL.test(dari) || !POLA_TANGGAL.test(sampai)) {
     res.status(400).json({ success: false, message: 'Format tanggal harus YYYY-MM-DD' });
@@ -34,6 +45,13 @@ function rentang(req, res) {
   if (awalHari(dari) > awalHari(sampai)) {
     res.status(400).json({ success: false, message: 'Tanggal "dari" tidak boleh setelah "sampai"' });
     return null;
+  }
+  if (opsi.maksHari) {
+    const hari = Math.round((awalHari(sampai) - awalHari(dari)) / 86400000) + 1;
+    if (hari > opsi.maksHari) {
+      res.status(400).json({ success: false, message: `Rentang maksimal ${opsi.maksHari} hari` });
+      return null;
+    }
   }
   return { dari, sampai, dariDate: awalHari(dari), sampaiDate: hariBerikutnya(sampai) };
 }
@@ -87,8 +105,8 @@ exports.ringkasan = async (req, res) => {
       },
     });
   } catch (err) {
-    return console.error('[controllers/laporanController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    console.error('[controllers/laporanController.js]', err);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -97,7 +115,8 @@ exports.ringkasan = async (req, res) => {
 exports.pendapatan = async (req, res) => {
   try {
     if (!isAdmin(req)) return deny(res);
-    const r = rentang(req, res);
+    // Dashboard admin: default 7 hari terakhir, maksimal 90 hari.
+    const r = rentang(req, res, { defaultHari: 7, maksHari: 90 });
     if (!r) return undefined;
 
     const grup = req.query.grup === undefined ? 'hari' : String(req.query.grup);
@@ -141,6 +160,27 @@ exports.pendapatan = async (req, res) => {
       { replacements, type: QueryTypes.SELECT }
     );
 
+    // Deret harian untuk grafik batang dashboard: SEMUA hari pada rentang,
+    // hari tanpa pendapatan bernilai 0 (zona Asia/Jakarta, hanya transaksi LUNAS).
+    const harian = await sequelize.query(
+      `SELECT to_char(dibayar_pada AT TIME ZONE '${ZONA}', 'YYYY-MM-DD') AS tanggal,
+              COALESCE(SUM(total_bayar), 0) AS total
+         FROM transaksi
+        WHERE status = 'LUNAS'
+          AND dibayar_pada >= :dari AND dibayar_pada < :sampai${kondisiMetode}
+        GROUP BY 1`,
+      { replacements, type: QueryTypes.SELECT }
+    );
+    const petaHarian = new Map(harian.map((row) => [row.tanggal, Number(row.total)]));
+    const deretHarian = [];
+    const kursor = new Date(`${r.dari}T00:00:00Z`);
+    const akhirDeret = new Date(`${r.sampai}T00:00:00Z`);
+    while (kursor <= akhirDeret) {
+      const kunci = kursor.toISOString().slice(0, 10);
+      deretHarian.push({ tanggal: kunci, total: petaHarian.get(kunci) || 0 });
+      kursor.setUTCDate(kursor.getUTCDate() + 1);
+    }
+
     return res.json({
       success: true,
       data: {
@@ -150,6 +190,7 @@ exports.pendapatan = async (req, res) => {
         metodeBayar: filterMetode ? metode : null,
         totalPendapatan: total,
         jumlahTransaksi: jumlah,
+        deretHarian,
         perPeriode: perPeriode.map((row) => ({
           periode: row.periode,
           total: Number(row.total),
@@ -159,8 +200,8 @@ exports.pendapatan = async (req, res) => {
       },
     });
   } catch (err) {
-    return console.error('[controllers/laporanController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    console.error('[controllers/laporanController.js]', err);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -211,13 +252,15 @@ exports.dashboard = async (req, res) => {
         ),
         jumlahKolam: await hitung('SELECT COUNT(*)::int AS jumlah FROM kolam'),
         jumlahProduk: await hitung('SELECT COUNT(*)::int AS jumlah FROM produk_kantin'),
+        jumlahBooking: await hitung('SELECT COUNT(*)::int AS jumlah FROM bookings'),
+        jumlahPesanan: await hitung('SELECT COUNT(*)::int AS jumlah FROM pesanan'),
         jumlahStafAktif: await hitung(
           "SELECT COUNT(*)::int AS jumlah FROM users WHERE is_active = true AND role IN ('ADMIN', 'KASIR')"
         ),
       },
     });
   } catch (err) {
-    return console.error('[controllers/laporanController.js]', err);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
+    console.error('[controllers/laporanController.js]', err);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
