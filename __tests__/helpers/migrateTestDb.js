@@ -9,11 +9,34 @@ const MIGRATIONS_FASE2 = [
   '20261228_fase2b_transaksi.sql',
 ];
 
-async function applyMigrationsFase2(sequelize) {
-  for (const file of MIGRATIONS_FASE2) {
+// Migration yang menambah aturan baru (berat_kg transaksi kiloan, nomor_lapak pesanan).
+const MIGRATIONS_FASE5 = [
+  '20261229_fase5_berat_lapak.sql',
+];
+
+async function jalankanDaftar(sequelize, daftar) {
+  for (const file of daftar) {
     const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', file), 'utf8');
     await sequelize.query(sql);
   }
 }
 
-module.exports = { applyMigrationsFase2, MIGRATIONS_FASE2 };
+async function applyMigrationsFase2(sequelize) {
+  await jalankanDaftar(sequelize, MIGRATIONS_FASE2);
+}
+
+async function applyMigrationsFase5(sequelize) {
+  await jalankanDaftar(sequelize, MIGRATIONS_FASE5);
+}
+
+async function applyMigrationsSemua(sequelize) {
+  await jalankanDaftar(sequelize, [...MIGRATIONS_FASE2, ...MIGRATIONS_FASE5]);
+}
+
+module.exports = {
+  applyMigrationsFase2,
+  applyMigrationsFase5,
+  applyMigrationsSemua,
+  MIGRATIONS_FASE2,
+  MIGRATIONS_FASE5,
+};

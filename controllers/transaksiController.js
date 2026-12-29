@@ -50,7 +50,8 @@ exports.getAll = async (req, res) => {
     const data = await Transaksi.findAll({ where, order: [['id', 'DESC']] });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/transaksiController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -61,7 +62,8 @@ exports.getById = async (req, res) => {
     if (!data) return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan' });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/transaksiController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -98,6 +100,7 @@ exports.create = async (req, res) => {
     }
 
     let totalBayar;
+    let beratKg = null;
     if (adaPesanan) {
       await sequelize.query('SELECT id FROM pesanan WHERE id = :id FOR UPDATE', {
         replacements: { id: Number(pesananId) }, transaction: t,
@@ -116,6 +119,11 @@ exports.create = async (req, res) => {
         await t.rollback(); selesai = true;
         return res.status(400).json({ success: false, message: 'Pesanan ini sudah punya transaksi' });
       }
+      // Pesanan kantin tidak memakai berat timbangan.
+      if (req.body.beratKg !== undefined || req.body.berat_kg !== undefined) {
+        await t.rollback(); selesai = true;
+        return res.status(400).json({ success: false, message: 'beratKg hanya untuk transaksi booking kolam kiloan' });
+      }
       totalBayar = pesanan.totalHarga;
     } else {
       await sequelize.query('SELECT id FROM bookings WHERE id = :id FOR UPDATE', {
@@ -130,22 +138,46 @@ exports.create = async (req, res) => {
         await t.rollback(); selesai = true;
         return res.status(400).json({ success: false, message: 'Booking sudah dibatalkan' });
       }
-      if (Number(booking.totalHarga) <= 0) {
-        // Pengecualian kolam sistem KILOAN: sewa Rp 0 karena pembayaran dihitung
-        // per kg hasil tangkapan di kasir, bukan dari durasi.
-        const kolamBooking = await Kolam.findByPk(booking.kolamId, { transaction: t });
-        const kiloan = kolamBooking && kolamBooking.sistem === 'KILOAN';
-        if (!kiloan) {
+      // Kolam SESI: pembayaran = total_harga booking. Kolam KILOAN: sewa 0, dihitung
+      // dari berat timbangan x harga per kg — SEMUA dihitung server.
+      const kolamBooking = await Kolam.findByPk(booking.kolamId, { transaction: t });
+      const kiloan = Boolean(kolamBooking && kolamBooking.sistem === 'KILOAN');
+      const beratKirim = req.body.beratKg !== undefined ? req.body.beratKg : req.body.berat_kg;
+      const beratDiisi = !(beratKirim === undefined || beratKirim === null || beratKirim === '');
+
+      if (kiloan) {
+        if (!beratDiisi) {
+          await t.rollback(); selesai = true;
+          return res.status(400).json({ success: false, message: 'beratKg wajib diisi untuk transaksi booking kolam kiloan' });
+        }
+        const berat = Number(beratKirim);
+        if (!Number.isFinite(berat) || berat <= 0) {
+          await t.rollback(); selesai = true;
+          return res.status(400).json({ success: false, message: 'beratKg harus angka lebih besar dari 0' });
+        }
+        if (!(Number(kolamBooking.harga) > 0)) {
+          await t.rollback(); selesai = true;
+          return res.status(400).json({ success: false, message: 'Tarif per kg kolam belum diset admin' });
+        }
+        // Simpan 2 desimal; total = berat x harga per kg.
+        beratKg = Math.round(berat * 100) / 100;
+        totalBayar = Math.round(beratKg * Number(kolamBooking.harga) * 100) / 100;
+      } else {
+        if (beratDiisi) {
+          await t.rollback(); selesai = true;
+          return res.status(400).json({ success: false, message: 'beratKg hanya untuk transaksi booking kolam kiloan' });
+        }
+        if (Number(booking.totalHarga) <= 0) {
           await t.rollback(); selesai = true;
           return res.status(400).json({ success: false, message: 'Booking belum punya total harga (tarif kolam belum diset)' });
         }
+        totalBayar = booking.totalHarga;
       }
       const sudahAda = await Transaksi.findOne({ where: { bookingId: booking.id }, transaction: t });
       if (sudahAda) {
         await t.rollback(); selesai = true;
         return res.status(400).json({ success: false, message: 'Booking ini sudah punya transaksi' });
       }
-      totalBayar = booking.totalHarga;
     }
 
     const transaksi = await Transaksi.create({
@@ -154,6 +186,7 @@ exports.create = async (req, res) => {
       metodeBayar,
       status: 'BELUM_LUNAS',
       totalBayar,
+      beratKg,
       adminId: req.user.id,
     }, { transaction: t });
 
@@ -169,7 +202,12 @@ exports.create = async (req, res) => {
     if (err.name === 'SequelizeUniqueConstraintError') {
       return res.status(400).json({ success: false, message: 'Pesanan/booking ini sudah punya transaksi' });
     }
-    return res.status(500).json({ success: false, message: err.message });
+    // CHECK/trigger database (berat_kg wajib positif, hanya untuk booking kiloan) -> 400.
+    if (err.name === 'SequelizeDatabaseError' && err.parent && err.parent.code === '23514') {
+      return res.status(400).json({ success: false, message: err.parent.message || 'Data transaksi tidak valid' });
+    }
+    console.error('[transaksi.create]', err);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -205,7 +243,8 @@ exports.updateStatus = async (req, res) => {
     return res.json({ success: true, data });
   } catch (err) {
     await t.rollback().catch(() => {});
-    return res.status(500).json({ success: false, message: err.message });
+    return console.error('[controllers/transaksiController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -235,7 +274,8 @@ exports.uploadBukti = async (req, res) => {
     return res.status(201).json({ success: true, data });
   } catch (err) {
     if (req.file) hapusFileBukti(req.file.path);
-    return res.status(500).json({ success: false, message: err.message });
+    return console.error('[controllers/transaksiController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -249,6 +289,7 @@ exports.getBukti = async (req, res) => {
     if (!fs.existsSync(file)) return res.status(404).json({ success: false, message: 'File bukti tidak ditemukan di penyimpanan' });
     return res.sendFile(file);
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return console.error('[controllers/transaksiController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };

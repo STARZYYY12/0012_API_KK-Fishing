@@ -22,6 +22,9 @@ const Transaksi = sequelize.define('Transaksi', {
     defaultValue: 'BELUM_LUNAS',
   },
   totalBayar: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
+  // Berat timbangan (kg) — wajib > 0 untuk transaksi booking kolam KILOAN, NULL untuk SESI/pesanan.
+  // totalBayar KILOAN = beratKg x kolam.harga (per kg), dihitung server.
+  beratKg: { type: DataTypes.DECIMAL(10, 2) },
   // Path relatif file bukti di penyimpanan lokal (opsional, hanya TRANSFER).
   buktiBayar: { type: DataTypes.STRING(255) },
   // Diisi saat status menjadi LUNAS; dasar perhitungan laporan pendapatan.
