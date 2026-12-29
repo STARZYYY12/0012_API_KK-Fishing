@@ -4,6 +4,7 @@ const Pesanan = require('../models/pesanan');
 const DetailPesanan = require('../models/detail_pesanan');
 const KeranjangBelanja = require('../models/keranjang_belanja');
 const ProdukKantin = require('../models/produk_kantin');
+const Kolam = require('../models/kolam');
 const Booking = require('../models/booking');
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
@@ -15,7 +16,8 @@ exports.getAll = async (req, res) => {
     const data = await Pesanan.findAll({ where });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/pesananController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -28,7 +30,8 @@ exports.getById = async (req, res) => {
     if (req.user.role === 'CUSTOMER' && data.userId !== req.user.id) return deny(res);
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/pesananController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -37,11 +40,12 @@ exports.getById = async (req, res) => {
 exports.createFromCart = async (req, res) => {
   const t = await sequelize.transaction();
   try {
-    const { bookingId, kolamId, itemIds } = req.body;
+    const { bookingId, itemIds } = req.body;
+    const nomorLapakKirim = req.body.nomorLapak !== undefined ? req.body.nomorLapak : req.body.nomor_lapak;
     const userId = req.user.id;
-    if (!bookingId || !kolamId || !itemIds || itemIds.length === 0) {
+    if (!bookingId || !itemIds || itemIds.length === 0) {
       await t.rollback();
-      return res.status(400).json({ success: false, message: 'bookingId, kolamId, dan itemIds wajib diisi' });
+      return res.status(400).json({ success: false, message: 'bookingId dan itemIds wajib diisi' });
     }
 
     // Booking milik user & wajib DISETUJUI atau BERLANGSUNG (SRS BR-4)
@@ -55,10 +59,41 @@ exports.createFromCart = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Booking harus DISETUJUI atau BERLANGSUNG untuk dipesan' });
     }
 
+    // Kolam DITURUNKAN dari booking (bukan dari klien) supaya tidak bisa dipalsukan.
+    const kolam = await Kolam.findByPk(booking.kolamId, { transaction: t });
+    if (!kolam) {
+      await t.rollback();
+      return res.status(400).json({ success: false, message: 'Kolam booking tidak ditemukan' });
+    }
+    if (req.body.kolamId !== undefined && Number(req.body.kolamId) !== Number(booking.kolamId)) {
+      await t.rollback();
+      return res.status(400).json({ success: false, message: 'kolamId harus sama dengan kolam pada booking (diturunkan dari booking)' });
+    }
+    const kolamId = booking.kolamId;
+
+    // nomorLapak wajib dan harus 1..kapasitas kolam (target pengantaran kasir).
+    if (nomorLapakKirim === undefined || nomorLapakKirim === null || nomorLapakKirim === '') {
+      await t.rollback();
+      return res.status(400).json({ success: false, message: 'nomorLapak wajib diisi' });
+    }
+    const nomorLapak = Number(nomorLapakKirim);
+    if (!Number.isInteger(nomorLapak) || nomorLapak < 1 || nomorLapak > Number(kolam.kapasitas)) {
+      await t.rollback();
+      return res.status(400).json({
+        success: false,
+        message: `nomorLapak harus bilangan bulat 1-${kolam.kapasitas}`,
+      });
+    }
+
     const items = await KeranjangBelanja.findAll({
-      where: { id: { [Op.in]: itemIds } },
+      // Hanya item keranjang milik pemesan: itemIds orang lain diabaikan/ditolak.
+      where: { id: { [Op.in]: itemIds }, userId },
       transaction: t,
     });
+    if (items.length !== new Set(itemIds.map(Number)).size) {
+      await t.rollback();
+      return res.status(400).json({ success: false, message: 'Ada item keranjang yang bukan milik Anda atau tidak ditemukan' });
+    }
     if (items.length === 0) {
       await t.rollback();
       return res.status(400).json({ success: false, message: 'Keranjang kosong' });
@@ -87,7 +122,7 @@ exports.createFromCart = async (req, res) => {
     let totalHarga = 0;
     for (const item of items) totalHarga += Number(item.jumlah) * (hargaMap[item.produkKantinId] || 0);
 
-    const pesanan = await Pesanan.create({ bookingId, kolamId, userId, totalHarga }, { transaction: t });
+    const pesanan = await Pesanan.create({ bookingId, kolamId, userId, nomorLapak, totalHarga }, { transaction: t });
 
     for (const item of items) {
       await DetailPesanan.create({
@@ -108,7 +143,8 @@ exports.createFromCart = async (req, res) => {
     res.status(201).json({ success: true, data: pesanan });
   } catch (err) {
     await t.rollback();
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/pesananController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -162,7 +198,8 @@ exports.cancel = async (req, res) => {
     res.json({ success: true, data: { id, status: 'DIBATALKAN' } });
   } catch (err) {
     await t.rollback();
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/pesananController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -179,6 +216,7 @@ exports.updateStatus = async (req, res) => {
     await data.update({ status: req.body.status });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/pesananController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };

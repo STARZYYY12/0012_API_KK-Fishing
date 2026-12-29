@@ -7,6 +7,8 @@ const Pesanan = sequelize.define('Pesanan', {
   bookingId: { type: DataTypes.INTEGER, allowNull: false },
   kolamId: { type: DataTypes.INTEGER, allowNull: false },
   userId: { type: DataTypes.INTEGER, allowNull: false },
+  // Lapak tempat pengantaran (1..kapasitas kolam booking). Wajib diisi saat membuat pesanan.
+  nomorLapak: { type: DataTypes.INTEGER, allowNull: false },
   status: {
     type: DataTypes.ENUM('PENDING', 'DITERIMA', 'DIPROSES', 'SIAP_DIANTAR', 'SELESAI', 'DIBATALKAN'),
     defaultValue: 'PENDING',
