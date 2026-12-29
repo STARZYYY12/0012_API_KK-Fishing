@@ -48,8 +48,9 @@ Index: `refresh_tokens_pkey`, `refresh_tokens_token_key`
 | created_at | timestamptz | TIDAK | - |
 | updated_at | timestamptz | TIDAK | - |
 | harga | numeric | TIDAK | 0 |
+| durasi_jam | integer | TIDAK | 1 |
 
-Constraint: `kolam_kode_key` (UNIQUE (kode)); `kolam_pkey` (PRIMARY KEY (id))
+Constraint: `chk_kolam_durasi` (CHECK (((durasi_jam >= 1) AND (durasi_jam <= 24)))); `kolam_kode_key` (UNIQUE (kode)); `kolam_pkey` (PRIMARY KEY (id))
 
 Index: `kolam_kode_key`, `kolam_pkey`
 

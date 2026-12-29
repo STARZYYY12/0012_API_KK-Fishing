@@ -129,6 +129,7 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 | 22 | CRUDS akun staf (ADMIN/KASIR) + kode otomatis + tes (82 tes) | ✅ |
 | 23 | Fase 3: dashboard + laporan pendapatan dari transaksi LUNAS, filter tanggal/metode, grup hari/bulan (98 tes) | ✅ |
 | 24 | Fase 4: akun staf + customer read-only, profil (ubah nama), upload foto produk & bukti bayar via `/uploads` (138 tes) | ✅ |
+| 25 | Detail kolam: `durasi_jam` (durasi per sesi), validasi jenis pemancingan/lapak/harga/durasi + 17 tes baru (155 tes) | ✅ |
 
 ## Catatan
 
@@ -144,6 +145,11 @@ Ada dua cara mendapatkan akun ADMIN/KASIR:
 - Tidak ada uploads/ .env atau backups/ di repo — semuanya di `.gitignore`.
 - Akun staf (Fase 2 tahap lanjut): `GET/POST/PUT /api/users`, `PATCH /api/users/:id/nonaktifkan|aktifkan` — ADMIN saja. Hanya role ADMIN/KASIR yang dikelola; customer mendaftar sendiri lewat `/api/auth/register`. Akun nonaktif ditolak login (403). Admin tidak bisa menonaktifkan/mengubah role akunnya sendiri.
 - Refresh token memakai `jti` acak supaya dua login pada detik yang sama tidak bentrok di unique constraint.
+- **Detail kolam (dikelola ADMIN):** `jenisIkan` (jenis pemancingan), `kapasitas` (jumlah lapak),
+  `harga` (tarif per jam), `durasiJam` (durasi standar satu sesi, 1–24 jam). `POST`/`PUT /api/kolam`
+  memvalidasi keempatnya; `durasi_jam` punya CHECK constraint DAN validasi di controller.
+  Android memakai `durasiJam` untuk mengisi jam selesai otomatis saat customer memilih kolam.
+- **GET /api/kolam tetap publik (tanpa token)** — dipakai layar Booking customer untuk memilih kolam.
 - **Penamaan endpoint akun (Fase 4):** akun staf tetap di `/api/users` (sudah dipakai Android + 17 tes, sesuai pola `/api/<resource>`), daftar customer baru di `/api/customers`. Tidak dibuat alias `/api/staff` supaya tidak ada dua route untuk fungsi yang sama.
 - **Akun nonaktif:** login ditolak 403, dan `POST /api/auth/refresh` juga 403 + refresh token dihapus (sesi tidak bisa diperpanjang).
 - **Profil:** `PUT /api/profile` hanya mengubah `name`; `email`/`role`/`kode` ditolak 400. Tidak ada kolom nomor_hp/foto di tabel users.
