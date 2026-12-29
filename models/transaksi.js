@@ -14,7 +14,8 @@ const Transaksi = sequelize.define('Transaksi', {
   bookingId: { type: DataTypes.INTEGER },
   metodeBayar: {
     type: DataTypes.ENUM('TUNAI', 'TRANSFER'),
-    allowNull: false,
+    // RBAC v3: NULL = "bayar nanti" (BELUM_LUNAS). LUNAS wajib punya metode (CHECK di DB).
+    allowNull: true,
   },
   status: {
     type: DataTypes.ENUM('BELUM_LUNAS', 'LUNAS'),
@@ -29,7 +30,8 @@ const Transaksi = sequelize.define('Transaksi', {
   buktiBayar: { type: DataTypes.STRING(255) },
   // Diisi saat status menjadi LUNAS; dasar perhitungan laporan pendapatan.
   dibayarPada: { type: DataTypes.DATE },
-  adminId: { type: DataTypes.INTEGER, allowNull: false },
+  // Diisi server: id KASIR yang mencatat transaksi ini (RBAC versi 3).
+  dicatatOleh: { type: DataTypes.INTEGER, allowNull: false },
 }, {
   tableName: 'transaksi',
   underscored: true,
