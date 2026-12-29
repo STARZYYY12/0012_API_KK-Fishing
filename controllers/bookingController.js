@@ -149,13 +149,38 @@ exports.create = async (req, res) => {
   }
 };
 
+// Alur status booking (SRS REQ-BKG-9): PENDING → DISETUJUI → BERLANGSUNG → SELESAI,
+// PENDING/DISETUJUI → DIBATALKAN. Lompatan, mundur, dan status tak dikenal ditolak 400.
+const TRANSISI_BOOKING = {
+  PENDING: ['DISETUJUI', 'DIBATALKAN'],
+  DISETUJUI: ['BERLANGSUNG', 'DIBATALKAN'],
+  BERLANGSUNG: ['SELESAI'],
+  SELESAI: [],
+  DIBATALKAN: [],
+};
+
 exports.updateStatus = async (req, res) => {
   try {
     const data = await Booking.findByPk(req.params.id);
     if (!data) return res.status(404).json({ success: false, message: 'Booking tidak ditemukan' });
     // Status booking hanya diubah admin (route juga membatasi ke ADMIN).
     if (req.user.role !== 'ADMIN') return deny(res);
-    await data.update({ status: req.body.status });
+
+    const statusBaru = req.body.status;
+    if (!TRANSISI_BOOKING[statusBaru]) {
+      return res.status(400).json({
+        success: false,
+        message: 'status harus salah satu: PENDING, DISETUJUI, BERLANGSUNG, SELESAI, DIBATALKAN',
+      });
+    }
+    const boleh = TRANSISI_BOOKING[data.status] || [];
+    if (!boleh.includes(statusBaru)) {
+      return res.status(400).json({
+        success: false,
+        message: `Status booking tidak bisa diubah dari ${data.status} ke ${statusBaru}`,
+      });
+    }
+    await data.update({ status: statusBaru });
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
