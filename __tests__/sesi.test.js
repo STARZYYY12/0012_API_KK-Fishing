@@ -2,6 +2,8 @@
 //   sistem SESI   -> jam ditentukan admin lewat tabel sesi_kolam (mis. 14:00-17:00, 20:00-23:00)
 //   sistem KILOAN -> kolam buka terus, total sewa 0 (bayar per kg saat timbang di kasir)
 process.env.DB_NAME = 'kk_fishing_test';
+// Waktu dibekukan (WIB) supaya aturan "sesi sudah dimulai / tanggal lampau" deterministik.
+process.env.WAKTU_UJI = '2026-12-29T10:00:00+07:00';
 require('dotenv').config();
 
 const request = require('supertest');
@@ -51,10 +53,11 @@ beforeAll(async () => {
     kode: 'KG01', nama: 'Kolam Galatama Lele', jenisIkan: 'Lele',
     kapasitas: 20, harga: 60000, durasiJam: 3, sistem: 'SESI',
   });
-  // Kolam ikan mas: buka terus, bayar per kg.
+  // Kolam ikan mas: buka terus, bayar per kg, jam operasional 08:00-23:00.
   kolamKiloan = await Kolam.create({
     kode: 'KM01', nama: 'Kolam Ikan Mas', jenisIkan: 'Mas',
     kapasitas: 30, harga: 35000, sistem: 'KILOAN',
+    jamBuka: '08:00', jamTutup: '23:00',
   });
   // Kolam lama tanpa jadwal sesi (perilaku Fase 2 tetap jalan).
   kolamLama = await Kolam.create({
@@ -65,6 +68,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await sequelize.close();
+  delete process.env.WAKTU_UJI; // jangan bocor ke file tes lain (runInBand berbagi proses)
 });
 
 describe('Jadwal sesi (admin)', () => {
@@ -222,28 +226,42 @@ describe('Booking memakai sesi (kolam sistem SESI)', () => {
     expect(res.body.message).toMatch(/Sesi tidak ditemukan/i);
   });
 
-  it('kolam lama tanpa jadwal sesi masih boleh booking manual (kompatibel Fase 2)', async () => {
+  it('kolam SESI tanpa jadwal sesi tetap ditolak 400 (sesiId wajib)', async () => {
     const res = await request(app).post('/api/bookings').set(auth(tok.customer))
       .send({ kolamId: kolamLama.id, tanggal: TGL, jamMulai: '09:00', jamSelesai: '11:00' });
-    expect(res.status).toBe(201);
-    expect(res.body.data.sesiId).toBeNull();
-    expect(Number(res.body.data.totalHarga)).toBe(100000); // 50000 x 2 jam
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/sesiId wajib/i);
   });
 });
 
-describe('Booking kolam KILOAN (buka terus)', () => {
-  it('tanpa jamSelesai -> slot 1 jam, total sewa 0', async () => {
+describe('Booking kolam KILOAN (jam operasional 08:00-23:00)', () => {
+  it('tanpa jam kedatangan diterima, jamSelesai tidak dipakai, total sewa 0', async () => {
     const res = await request(app).post('/api/bookings').set(auth(tok.customer))
-      .send({ kolamId: kolamKiloan.id, tanggal: '2027-01-02', jamMulai: '09:00' });
+      .send({ kolamId: kolamKiloan.id, tanggal: '2027-01-02' });
     expect(res.status).toBe(201);
-    expect(res.body.data.jamSelesai).toMatch(/^10:00/);
+    expect(res.body.data.jamMulai).toBeNull();
+    expect(res.body.data.jamSelesai).toBeNull();
     expect(Number(res.body.data.totalHarga)).toBe(0);
     expect(res.body.data.sesiId).toBeNull();
   });
 
-  it('jamSelesai lebih kecil dari jamMulai ditolak 400', async () => {
+  it('jam kedatangan di dalam jam buka-tutup diterima', async () => {
     const res = await request(app).post('/api/bookings').set(auth(tok.customer))
-      .send({ kolamId: kolamKiloan.id, tanggal: '2027-01-03', jamMulai: '10:00', jamSelesai: '09:00' });
+      .send({ kolamId: kolamKiloan.id, tanggal: '2027-01-03', jamMulai: '09:00' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.jamMulai).toMatch(/^09:00/);
+  });
+
+  it('jam kedatangan sebelum jam buka ditolak 400', async () => {
+    const res = await request(app).post('/api/bookings').set(auth(tok.customer))
+      .send({ kolamId: kolamKiloan.id, tanggal: '2027-01-03', jamMulai: '06:00' });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/antara 08:00 dan 23:00/i);
+  });
+
+  it('jam kedatangan setelah jam tutup ditolak 400', async () => {
+    const res = await request(app).post('/api/bookings').set(auth(tok.customer))
+      .send({ kolamId: kolamKiloan.id, tanggal: '2027-01-03', jamMulai: '23:30' });
     expect(res.status).toBe(400);
   });
 
@@ -260,8 +278,9 @@ describe('Booking kolam KILOAN (buka terus)', () => {
 
   it('transaksi untuk kolam SESI tanpa total tetap ditolak 400', async () => {
     const booking = await request(app).post('/api/bookings').set(auth(tok.customer))
-      .send({ kolamId: kolamLama.id, tanggal: '2027-01-05', jamMulai: '08:00', jamSelesai: '09:00' });
-    // total normal (50000) -> transaksi boleh; kita set total 0 langsung di DB untuk uji aturan
+      .send({ kolamId: kolamSesi.id, tanggal: '2027-01-05', sesiId: sesi1.id });
+    expect(booking.status).toBe(201);
+    // total normal (60000 x 3.5 jam) -> transaksi boleh; total 0 dipaksa lewat DB untuk uji aturan
     await Booking.update({ totalHarga: 0 }, { where: { id: booking.body.data.id } });
     const res = await request(app).post('/api/transaksi').set(auth(tok.admin))
       .send({ bookingId: booking.body.data.id, metodeBayar: 'TUNAI' });
@@ -283,7 +302,11 @@ describe('Sistem kolam', () => {
       .send({ sistem: 'SESI' });
     expect(res.status).toBe(200);
     expect(res.body.data.sistem).toBe('SESI');
-    await Kolam.update({ sistem: 'KILOAN' }, { where: { id: kolamKiloan.id } });
+    // Kembalikan ke KILOAN beserta jam operasional (CHECK mewajibkan jam untuk KILOAN).
+    const balik = await request(app).put(`/api/kolam/${kolamKiloan.id}`).set(auth(tok.admin))
+      .send({ sistem: 'KILOAN', jamBuka: '08:00', jamTutup: '23:00' });
+    expect(balik.status).toBe(200);
+    expect(balik.body.data.sistem).toBe('KILOAN');
   });
 
   it('sistem tidak dikenal ditolak 400', async () => {

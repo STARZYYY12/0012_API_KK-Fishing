@@ -1,5 +1,7 @@
 // Tes Fase 2 (transaksi) memakai database KHUSUS: kk_fishing_test (bukan dev).
 process.env.DB_NAME = 'kk_fishing_test';
+// Waktu server dibekukan supaya aturan "tanggal/sesi lampau" deterministik (WIB).
+process.env.WAKTU_UJI = '2026-12-28T08:00:00+07:00';
 require('dotenv').config();
 
 const request = require('supertest');
@@ -11,6 +13,7 @@ const { pastikanDbTest } = require('./helpers/guards');
 
 const User = require('../models/user');
 const Kolam = require('../models/kolam');
+const SesiKolam = require('../models/sesi_kolam');
 const Booking = require('../models/booking');
 const Pesanan = require('../models/pesanan');
 const Transaksi = require('../models/transaksi');
@@ -21,6 +24,7 @@ const HARI_INI = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 1
 
 let admin, customer, kasir;
 let kolam, kolamTanpaTarif, booking, bookingDua, pesanan;
+let sesiPagi, sesiSiang, sesiSore;
 let tok;
 
 const auth = (t) => ({ Authorization: 'Bearer ' + t });
@@ -44,20 +48,25 @@ beforeAll(async () => {
   kolam = await Kolam.create({ kode: 'KTRX1', nama: 'Kolam Tarif', jenisIkan: 'Nila', kapasitas: 50, harga: 50000 });
   kolamTanpaTarif = await Kolam.create({ kode: 'KTRX2', nama: 'Kolam Tanpa Tarif', jenisIkan: 'Lele', kapasitas: 20, harga: 0 });
 
+  // Sejak spesifikasi jadwal sesi: booking kolam SESI wajib memakai sesi.
+  sesiPagi = await SesiKolam.create({ kolamId: kolam.id, nama: 'Sesi Pagi', jamMulai: '10:00', jamSelesai: '12:00' });
+  sesiSiang = await SesiKolam.create({ kolamId: kolam.id, nama: 'Sesi Siang', jamMulai: '13:00', jamSelesai: '15:00' });
+  sesiSore = await SesiKolam.create({ kolamId: kolam.id, nama: 'Sesi Sore', jamMulai: '16:00', jamSelesai: '17:30' });
+
   tok = {
     admin: await login('admin.trx@test.local'),
     customer: await login('cust.trx@test.local'),
     kasir: await login('kasir.trx@test.local'),
   };
 
-  // Booking dibuat lewat API supaya total_harga dihitung server.
+  // Booking dibuat lewat API supaya total_harga dihitung server (jam dari sesi).
   const bk = await request(app).post('/api/bookings').set(auth(tok.customer))
-    .send({ kolamId: kolam.id, tanggal: HARI, jamMulai: '10:00', jamSelesai: '12:00' });
+    .send({ kolamId: kolam.id, tanggal: HARI, sesiId: sesiPagi.id });
   expect(bk.status).toBe(201);
   booking = await Booking.findByPk(bk.body.data.id);
 
   const bk2 = await request(app).post('/api/bookings').set(auth(tok.customer))
-    .send({ kolamId: kolam.id, tanggal: HARI, jamMulai: '13:00', jamSelesai: '15:00' });
+    .send({ kolamId: kolam.id, tanggal: HARI, sesiId: sesiSiang.id });
   expect(bk2.status).toBe(201);
   bookingDua = await Booking.findByPk(bk2.body.data.id);
 
@@ -68,6 +77,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await sequelize.close();
+  delete process.env.WAKTU_UJI; // jangan bocor ke file tes lain (runInBand berbagi proses)
 });
 
 describe('Booking: total_harga dihitung server', () => {
@@ -75,10 +85,11 @@ describe('Booking: total_harga dihitung server', () => {
     expect(Number(booking.totalHarga)).toBe(100000);
   });
 
-  it('jam selesai <= mulai -> 400', async () => {
+  it('tanpa sesiId -> 400 (kolam SESI wajib memilih sesi)', async () => {
     const res = await request(app).post('/api/bookings').set(auth(tok.customer))
       .send({ kolamId: kolam.id, tanggal: HARI, jamMulai: '15:00', jamSelesai: '14:00' });
     expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/sesiId wajib/i);
   });
 
   it('kolam belum punya tarif -> 400', async () => {
@@ -89,7 +100,7 @@ describe('Booking: total_harga dihitung server', () => {
 
   it('total dari body diabaikan (server yang menghitung)', async () => {
     const res = await request(app).post('/api/bookings').set(auth(tok.customer))
-      .send({ kolamId: kolam.id, tanggal: HARI, jamMulai: '16:00', jamSelesai: '17:30', totalHarga: 1, total_harga: 1 });
+      .send({ kolamId: kolam.id, tanggal: HARI, sesiId: sesiSore.id, totalHarga: 1, total_harga: 1 });
     expect(res.status).toBe(201);
     expect(Number(res.body.data.totalHarga)).toBe(75000);
   });
