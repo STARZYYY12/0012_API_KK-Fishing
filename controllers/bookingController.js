@@ -2,7 +2,7 @@ const Booking = require('../models/booking');
 const Kolam = require('../models/kolam');
 const SesiKolam = require('../models/sesi_kolam');
 const { Op } = require('sequelize');
-const { parseJam, hitungTotalSewa } = require('../utils/bookingTotal');
+const { parseJam } = require('../utils/bookingTotal');
 const { bagianWib, tanggalValid } = require('../utils/waktu');
 
 const deny = (res) => res.status(403).json({ success: false, message: 'Akses ditolak' });
@@ -129,10 +129,8 @@ exports.create = async (req, res) => {
 
       jamMulai = sesi.jamMulai;
       jamSelesai = sesi.jamSelesai;
-      totalHarga = hitungTotalSewa(kolam.harga, jamMulai, jamSelesai);
-      if (totalHarga === null) {
-        return res.status(400).json({ success: false, message: 'jamSelesai harus lebih besar dari jamMulai' });
-      }
+      // Harga SESI = TARIF PER SESI PER PESERTA (bukan per jam), disimpan sebagai snapshot.
+      totalHarga = Number(kolam.harga);
     }
 
     // Identitas dari token, bukan body (REQ-RBAC-4)

@@ -186,15 +186,15 @@ describe('Booking memakai sesi (kolam sistem SESI)', () => {
     expect(res.body.message).toMatch(/sesiId wajib/i);
   });
 
-  it('booking dengan Sesi 1 memakai jam dari admin (13:00-16:30) dan total dihitung server', async () => {
+  it('booking Sesi 1: jam dari admin, total = tarif PER SESI (tidak dikali durasi)', async () => {
     const res = await request(app).post('/api/bookings').set(auth(tok.customer))
       .send({ kolamId: kolamSesi.id, tanggal: TGL, sesiId: sesi1.id });
     expect(res.status).toBe(201);
     expect(res.body.data.sesiId).toBe(sesi1.id);
     expect(res.body.data.jamMulai).toMatch(/^13:00/);
     expect(res.body.data.jamSelesai).toMatch(/^16:30/);
-    // 60000/jam x 3.5 jam
-    expect(Number(res.body.data.totalHarga)).toBe(210000);
+    // Harga SESI = tarif per sesi per peserta (60000), bukan per jam
+    expect(Number(res.body.data.totalHarga)).toBe(60000);
   });
 
   it('jam kiriman klien diabaikan bila sesi dipilih', async () => {
@@ -202,7 +202,7 @@ describe('Booking memakai sesi (kolam sistem SESI)', () => {
       .send({ kolamId: kolamSesi.id, tanggal: '2026-12-31', sesiId: sesi1.id, jamMulai: '01:00', jamSelesai: '02:00' });
     expect(res.status).toBe(201);
     expect(res.body.data.jamMulai).toMatch(/^13:00/);
-    expect(Number(res.body.data.totalHarga)).toBe(210000);
+    expect(Number(res.body.data.totalHarga)).toBe(60000);
   });
 
   it('booking ganda di sesi + tanggal yang sama ditolak 400', async () => {

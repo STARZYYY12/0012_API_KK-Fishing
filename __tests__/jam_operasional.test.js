@@ -142,7 +142,7 @@ describe('Booking SESI: aturan waktu (WIB)', () => {
     expect(res.status).toBe(201);
     expect(res.body.data.jamMulai).toMatch(/^14:00/);
     expect(res.body.data.jamSelesai).toMatch(/^17:00/);
-    expect(Number(res.body.data.totalHarga)).toBe(150000); // 50000 x 3 jam
+    expect(Number(res.body.data.totalHarga)).toBe(50000); // tarif per sesi (bukan x 3 jam)
   });
 
   it('jam 14:30, sesi 14:00 hari ini ditolak karena sudah dimulai', async () => {

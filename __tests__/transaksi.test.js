@@ -81,8 +81,8 @@ afterAll(async () => {
 });
 
 describe('Booking: total_harga dihitung server', () => {
-  it('total = tarif kolam x durasi (50000 x 2 jam)', () => {
-    expect(Number(booking.totalHarga)).toBe(100000);
+  it('total = tarif kolam PER SESI (50000), bukan dikali durasi', () => {
+    expect(Number(booking.totalHarga)).toBe(50000);
   });
 
   it('tanpa sesiId -> 400 (kolam SESI wajib memilih sesi)', async () => {
@@ -102,7 +102,7 @@ describe('Booking: total_harga dihitung server', () => {
     const res = await request(app).post('/api/bookings').set(auth(tok.customer))
       .send({ kolamId: kolam.id, tanggal: HARI, sesiId: sesiSore.id, totalHarga: 1, total_harga: 1 });
     expect(res.status).toBe(201);
-    expect(Number(res.body.data.totalHarga)).toBe(75000);
+    expect(Number(res.body.data.totalHarga)).toBe(50000);
   });
 });
 
@@ -215,7 +215,7 @@ describe('Transaksi: catat pembayaran booking kolam', () => {
   it('admin catat transaksi booking -> 201, total = booking.total_harga', async () => {
     const res = await request(app).post('/api/transaksi').set(auth(tok.admin)).send({ bookingId: booking.id, metodeBayar: 'TRANSFER' });
     expect(res.status).toBe(201);
-    expect(Number(res.body.data.totalBayar)).toBe(100000);
+    expect(Number(res.body.data.totalBayar)).toBe(50000);
     expect(res.body.data.pesananId).toBeNull();
     expect(res.body.data.bookingId).toBe(booking.id);
   });
