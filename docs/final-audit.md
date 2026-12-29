@@ -183,6 +183,9 @@ Cara uji manual (diperlukan build + emulator):
 
 ### Masih terbuka
 
+0. **Tema warna aplikasi** — SRS 4.1 menyebut tema biru laut/oranye senja/hijau rumput; atas permintaan
+   pemilik, palet diganti mengikuti referensi desain dashboard (netral terang + aksen teal `#0D9488`).
+   Status: **DIUBAH SESUAI KEPUTUSAN**; mode terang & gelap tetap tersedia. Menu "Canteen" kini "Kantin".
 1. `FILE-6` (salinan lokal sebelum unggah) dan `PERF-2` (`limit` daftar) belum dikerjakan.
 2. Android **BELUM DIBUILD** — seluruh UI (termasuk input berat transaksi, pencarian booking, nomor lapak) baru diverifikasi statis.
 3. `berat_kg` pada transaksi lama: tidak ada data lama (tabel dev kosong saat migration), sehingga tidak perlu backfill berat.
