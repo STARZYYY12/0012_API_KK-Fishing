@@ -37,7 +37,8 @@ exports.getAll = async (req, res) => {
     const data = await User.findAll({ where, attributes: ATTR, order: [['id', 'ASC']] });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/userController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -48,7 +49,8 @@ exports.getById = async (req, res) => {
     if (!data) return res.status(404).json({ success: false, message: 'Akun tidak ditemukan' });
     res.json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/userController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -85,7 +87,8 @@ exports.create = async (req, res) => {
     const data = { id: user.id, kode: user.kode, name: user.name, email: user.email, role: user.role, is_active: user.is_active };
     res.status(201).json({ success: true, data });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/userController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -128,7 +131,8 @@ exports.update = async (req, res) => {
       data: { id: user.id, kode: user.kode, name: user.name, email: user.email, role: user.role, is_active: user.is_active },
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/userController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -144,7 +148,8 @@ exports.nonaktifkan = async (req, res) => {
     await user.update({ is_active: false });
     res.json({ success: true, data: { id: user.id, is_active: user.is_active } });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/userController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -156,6 +161,7 @@ exports.aktifkan = async (req, res) => {
     await user.update({ is_active: true });
     res.json({ success: true, data: { id: user.id, is_active: user.is_active } });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/userController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };

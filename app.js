@@ -62,8 +62,11 @@ app.use((req, res) => {
 // Handler error global
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ success: false, message: err.message || "Terjadi kesalahan pada server" });
+  const status = err.status || err.statusCode || 500;
+  // SEC-5: detail internal hanya ke log server, klien selalu menerima pesan generik.
+  console.error('[global]', err);
+  const pesan = status >= 500 ? "Terjadi kesalahan pada server" : (err.message || "Permintaan tidak valid");
+  res.status(status).json({ success: false, message: pesan });
 });
 
 module.exports = app;

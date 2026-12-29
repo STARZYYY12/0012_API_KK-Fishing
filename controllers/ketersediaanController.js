@@ -95,6 +95,7 @@ exports.get = async (req, res) => {
       },
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return console.error('[controllers/ketersediaanController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };

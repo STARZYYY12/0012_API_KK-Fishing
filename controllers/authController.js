@@ -63,7 +63,8 @@ exports.register = async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/authController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -103,7 +104,8 @@ exports.login = async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/authController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
@@ -121,7 +123,8 @@ exports.logout = async (req, res) => {
     }
     res.json({ success: true, message: 'Logout berhasil', data: { dicabut } });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[controllers/authController.js]', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server' });
   }
 };
 
