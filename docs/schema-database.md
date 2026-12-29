@@ -139,8 +139,9 @@ Index: `keranjang_belanja_pkey`
 | total_harga | numeric | ya | 0 |
 | created_at | timestamptz | TIDAK | - |
 | updated_at | timestamptz | TIDAK | - |
+| nomor_lapak | integer | TIDAK | - |
 
-Constraint: `pesanan_kode_key` (UNIQUE (kode)); `pesanan_pkey` (PRIMARY KEY (id))
+Constraint: `chk_pesanan_nomor_lapak_positif` (CHECK ((nomor_lapak > 0))); `pesanan_kode_key` (UNIQUE (kode)); `pesanan_pkey` (PRIMARY KEY (id))
 
 Index: `pesanan_kode_key`, `pesanan_pkey`
 
@@ -176,8 +177,9 @@ Index: `detail_pesanan_pkey`
 | admin_id | integer | TIDAK | - |
 | bukti_bayar | varchar | ya | - |
 | dibayar_pada | timestamptz | ya | - |
+| berat_kg | numeric | ya | - |
 
-Constraint: `chk_transaksi_target` (CHECK (((pesanan_id IS NOT NULL) <> (booking_id IS NOT NULL)))); `fk_transaksi_admin` (FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE RESTRICT); `fk_transaksi_booking` (FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE RESTRICT); `transaksi_kode_key` (UNIQUE (kode)); `transaksi_pkey` (PRIMARY KEY (id))
+Constraint: `chk_transaksi_berat_hanya_booking` (CHECK (((berat_kg IS NULL) OR (pesanan_id IS NULL)))); `chk_transaksi_berat_positif` (CHECK (((berat_kg IS NULL) OR (berat_kg > (0)::numeric)))); `chk_transaksi_target` (CHECK (((pesanan_id IS NOT NULL) <> (booking_id IS NOT NULL)))); `fk_transaksi_admin` (FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE RESTRICT); `fk_transaksi_booking` (FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE RESTRICT); `transaksi_kode_key` (UNIQUE (kode)); `transaksi_pkey` (PRIMARY KEY (id))
 
 Index: `transaksi_kode_key`, `transaksi_pkey`, `ux_transaksi_booking`, `ux_transaksi_kode`, `ux_transaksi_pesanan`
 

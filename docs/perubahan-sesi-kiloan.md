@@ -31,6 +31,12 @@ Tidak ada kolom jam ganda: kolam SESI memakai jam dari `sesi_kolam`, kolam KILOA
 - `sesiId` **wajib**; sesi harus milik kolam itu dan `is_aktif = true`.
 - `bookings.total_harga` = `kolam.harga` (tarif **per sesi**), TIDAK dikali durasi, disimpan sebagai
   snapshot saat booking dibuat (booking lama tidak diubah).
+- `transaksi.berat_kg` (NUMERIC, Fase 5): **wajib > 0 untuk transaksi booking KILOAN**, wajib NULL untuk
+  booking SESI dan transaksi pesanan. Ditegakkan `chk_transaksi_berat_positif`,
+  `chk_transaksi_berat_hanya_booking`, dan trigger `trg_transaksi_berat` (CHECK tidak bisa join ke `kolam`).
+  `transaksi.total_bayar` KILOAN = `berat_kg x kolam.harga` (per kg), dihitung server.
+- `pesanan.nomor_lapak` (INTEGER NOT NULL, Fase 5): target pengantaran 1..kapasitas kolam booking;
+  `pesanan.kolam_id` diturunkan server dari booking.
 - `bookings.jam_mulai` & `jam_selesai` diisi **server** sebagai snapshot dari sesi.
   Jam yang dikirim klien diabaikan, sehingga riwayat booking tetap benar walau admin
   mengubah jam sesi kemudian.
@@ -100,10 +106,8 @@ ke suite lain (`jest --runInBand` berbagi proses).
    **per sesi per peserta** (Galatama Lele Rp100.000) dan KILOAN = tarif **per kg**
    (Ikan Mas Rp35.000). Keduanya disimpan di `kolam.harga` dengan makna berbeda per tipe
    (tidak ada kolom harga ganda); UI memberi label "/ sesi" vs "/ kg".
-2. **Transaksi KILOAN masih Rp 0.** Spesifikasi menyebut "transaksi KILOAN = berat_kg x harga",
-   tetapi belum ada kolom `berat_kg` di skema dan permintaan ini melarang kolom baru.
-   Saat ini transaksi booking KILOAN dicatat Rp 0 (pembayaran manual di kasir).
-   Untuk menghitung otomatis perlu kolom/flow input berat kg — belum dikerjakan.
+2. **Transaksi KILOAN memakai berat timbangan.** Sejak Fase 5 (review) kolom `transaksi.berat_kg` ada
+   dan total dihitung server = `berat_kg x harga per kg`. Klien tidak boleh mengirim total.
 3. **Cleanup data dev** lewat `npm run dev:cleanup` (bukan migration): menghapus kolam target
    (default KF002) beserta sesi, booking, pesanan, detail pesanan, dan transaksi terkait dalam
    satu transaksi DB, mencetak jumlah baris per tabel lebih dulu, menolak `NODE_ENV=production`.

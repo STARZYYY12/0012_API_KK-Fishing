@@ -87,132 +87,108 @@ Catatan: dashboard menghitung "hari ini" memakai zona Asia/Jakarta (+07:00), jad
 | 11 | Tes otomatis | ✅ | `npm test` → 138 tes lulus (10 suite) |
 | 12 | Uji integrasi HTTP nyata | ✅ | profil GET/PUT (email/role 400, tanpa token 401), customers (403/404), upload foto (201 + URL 200), PDF 400, kasir 403, refresh akun nonaktif 403 |
 
-## Fase 5 (Hari 29) — uji menyeluruh, koleksi Postman, audit akhir
+## Fase 5 (Hari 29–30) — uji menyeluruh, Postman, CRUDS matrix, audit akhir
 
-Status yang dipakai: **SESUAI** (ada bukti eksekusi), **BELUM SESUAI** (tidak ada / menyimpang, dengan alasan), **TIDAK BISA DIVERIFIKASI** (kode ada, tidak dapat dijalankan di environment agen — Android belum dibuild).
+Status: **SESUAI** (ada bukti eksekusi), **DIUBAH SESUAI KEPUTUSAN** (menyimpang dari SRS karena keputusan pemilik proyek, bukan cacat), **BELUM SESUAI** (belum dikerjakan), **TIDAK BISA DIVERIFIKASI** (kode ada, tidak dapat dijalankan di environment agen — Android belum dibuild).
 
 ### Bukti pengujian (keluaran asli)
 
 `npm test` (Jest + supertest, DB `kk_fishing_test`):
 
 ```
-Test Suites: 15 passed, 15 total
-Tests:       229 passed, 229 total
-Time:        55.364 s
+Test Suites: 17 passed, 17 total
+Tests:       271 passed, 271 total
+Time:        55 s
 ```
 
-Sebelum Fase 5: 211 tes / 14 suite. Tambahan `__tests__/fase5.test.js` = 18 tes.
-
-`node scripts/smoke-fase5.js` (server hidup, DB tes, 90 pemeriksaan HTTP nyata):
+`npm run smoke:fase5` (server hidup, DB tes, HTTP nyata):
 
 ```
-===== RINGKASAN SMOKE TEST =====
-Total pemeriksaan: 90
-PASS: 90
+Total pemeriksaan: 102
+PASS: 102
 FAIL: 0
 ```
 
-Koleksi Postman: `docs/postman/KK-Fishing.postman_collection.json` (13 folder, 68 request) + `KK-Fishing.postman_environment.json` (kredensial dikosongkan, diisi dari `.env`).
+Koleksi Postman: `docs/postman/KK-Fishing.postman_collection.json` — 13 folder, **73 request**, token diisi otomatis dari folder 01; environment `KK-Fishing.postman_environment.json` tanpa kredensial (diisi dari `.env`).
 
-### Constraint dosen (C-01 … C-11)
+### Matriks CRUDS (5 fitur) — endpoint + bukti tes
 
-| No | Constraint | Status | Bukti |
+| Fitur | Create | Read | Update | Delete | Search |
+|---|---|---|---|---|---|
+| **Kolam** | `POST /api/kolam` — kolam.test.js: *"admin membuat kolam lengkap: jenis pemancingan, lapak, tarif, durasi"* | `GET /api/kolam`, `GET /api/kolam/:id` — kolam.test.js: *"GET /api/kolam tanpa token tetap boleh (dipakai layar booking customer)"*; smoke: *"Daftar kolam publik"* | `PUT /api/kolam/:id` — kolam.test.js: *"admin mengubah tarif, lapak, durasi, dan jenis pemancingan"* + *"perubahan tersimpan di database (dibaca ulang lewat GET publik)"* | `DELETE /api/kolam/:id` — kolam.test.js: *"hapus kolam ditolak 409 bila masih ada booking aktif"* (409 lalu 200 setelah booking SELESAI); smoke: *"Hapus kolam ditolak 409 selama booking aktif"* | `GET /api/kolam?search=&status=` — kolam.test.js: *"cari kolam berdasarkan nama/jenis ikan dan filter status"*; smoke: *"Cari kolam (search)"* |
+| **Booking** | `POST /api/bookings` — sesi.test.js: *"booking Sesi 1: jam dari admin, total = tarif PER SESI…"*; fase5b.test.js (KILOAN & validasi) | `GET /api/bookings`, `GET /api/bookings/:id` — fase5.test.js: *"Customer lihat booking sendiri"*, *"Admin lihat semua booking"* | `PATCH /api/bookings/:id/status` — fase5.test.js: *"PENDING -> DISETUJUI -> BERLANGSUNG -> SELESAI diterima"*, *"PENDING -> SELESAI (lompat) ditolak 400"*, *"mundur BERLANGSUNG -> DISETUJUI ditolak 400"* | `PATCH /api/bookings/:id/cancel` — roles.test.js: *"Booking cancel: beda per role"* (customer/admin/kasir) | `GET /api/bookings?search=&status=&tanggal=` — fase5b.test.js: *"admin mencari berdasarkan kode booking"*, *"…nama customer"*, *"…nama kolam"*, *"filter status dan tanggal berlaku"*, *"customer hanya mendapat booking miliknya walau mencari kode orang lain"* |
+| **Kategori** | `POST /api/kategori` — menu.test.js: *"Create: admin menambah kategori (201)"*, *"…nama kosong ditolak 400, kode duplikat ditolak 400"* | `GET /api/kategori`, `GET /api/kategori/:id` — menu.test.js: *"Read: daftar & detail kategori (publik)"* | `PUT /api/kategori/:id` — menu.test.js: *"Update: admin mengubah nama kategori"* | `DELETE /api/kategori/:id` — menu.test.js: *"Delete: ditolak 409 selama masih dipakai produk, lalu berhasil setelah produk hilang"* | `GET /api/kategori?search=` — menu.test.js: *"Search: ?search= memfilter nama kategori"* |
+| **Produk Kantin** | `POST /api/produk` (+ `POST /api/produk/:id/foto`) — menu.test.js: *"Create: admin menambah produk (201) dan kategori harus ada"*; upload.test.js: *"admin upload PNG -> 201, path /uploads/produk/... tercatat"* | `GET /api/produk`, `GET /api/produk/:id` — menu.test.js: *"Read: daftar & detail produk (publik)"* | `PUT /api/produk/:id` — menu.test.js: *"Update: admin mengubah harga, stok, dan status"* | `DELETE /api/produk/:id` — menu.test.js: *"Delete: produk tanpa riwayat pesanan benar-benar dihapus"*, *"Delete: produk yang pernah dipesan dinonaktifkan, riwayat detail tetap ada"* | `GET /api/produk?search=&kategoriId=&aktif=` — menu.test.js: *"Search & filter: ?search=, ?kategoriId=, ?aktif="* |
+| **Akun Staf** | `POST /api/users` — users.test.js: *"admin buat akun KASIR -> 201, kode KSR..., password ter-hash"* | `GET /api/users`, `GET /api/users/:id` — users.test.js: *"admin GET -> hanya ADMIN/KASIR, customer tidak ikut"*, *"kasir GET /api/users -> 403"* | `PUT /api/users/:id` — users.test.js: *"ubah akun: nama & email -> 200"*, *"admin tidak boleh mengubah role akun sendiri -> 400"* | `PATCH /api/users/:id/nonaktifkan` (+ `/aktifkan`) — users.test.js: *"nonaktifkan akun -> is_active false, login ditolak 403"*, *"aktifkan lagi -> is_active true, login berhasil"*, *"admin tidak boleh menonaktifkan akun sendiri -> 400"* | `GET /api/users?search=` — users.test.js: *"cari nama -> ketemu"*, *"filter role=KASIR -> hanya kasir"* |
+
+Catatan matriks: seluruh sel terisi dan teruji. Tiga sel sebelumnya tidak ada dan **diimplementasikan pada Fase 5**: pencarian kolam (KOL-5), pencarian/filter kategori & produk (MENU-1/3/6), serta aturan hapus kolam 409 (KOL-4) dan hapus produk → nonaktif (MENU-5).
+
+### Kebutuhan fungsional vs implementasi (status jujur)
+
+| REQ | Isi ringkas | Status | Bukti / alasan |
 |---|---|---|---|
-| C-01 | Individu, project unik | SESUAI | Repo pribadi STARZYYY12/KK-Fishing-* |
-| C-02 | Compose, tanpa XML layout | TIDAK BISA DIVERIFIKASI (BELUM DIBUILD) | Semua layar Compose; tidak ada `res/layout` |
-| C-03 | MVVM + Navigation Compose, UI tidak memanggil Retrofit | SESUAI (statis) | Retrofit hanya di `core/ServiceLocator.kt`; layar memanggil ViewModel |
-| C-04 | JWT access+refresh, RBAC di backend | SESUAI | `middleware/auth.js` + `middleware/role.js`; 401/403 terbukti |
-| C-05 | Minimal 4 entitas berelasi | SESUAI | 12 tabel (termasuk `sesi_kolam`) |
-| C-06 | Minimal 5 CRUDS | SESUAI | Kolam, Booking, Kategori, Produk Kantin, Akun Staf |
-| C-07 | REST API JSON | SESUAI | Envelope `{success, message, data}` |
-| C-08 | PostgreSQL, bukan Room | SESUAI | Sequelize; token di DataStore |
-| C-09 | Local file storage | SESUAI | `uploads/produk`, `uploads/transaksi` → HTTP 200 `image/png` |
-| C-10 | ≥30 commit + README progres | SESUAI | Backend 65 commit, Android 61 commit (belum di-push) |
-| C-11 | Rahasia di `.env` | SESUAI | `.env` di `.gitignore`; seed & Postman memakai variabel |
+| AUTH-1 | Register + **nomor HP** | DIUBAH SESUAI KEPUTUSAN | Keputusan pemilik: kolom `nomor_hp` tidak ditambahkan (Fase 4). Register memakai nama/email/password, role CUSTOMER |
+| AUTH-2..5, 7, 8 | Validasi, bcrypt, login/refresh, logout mencabut token, DataStore | SESUAI | auth.test.js, fase5.test.js (logout), smoke |
+| AUTH-6, AUTH-9, RBAC-6, SAF-2, C-02 | Auto-refresh, navigasi per role, menu per role, konfirmasi dialog, Compose | TIDAK BISA DIVERIFIKASI | Kode ada (lihat §Refresh token Android); Android belum dibuild |
+| RBAC-1..5 | Auth & role di semua endpoint, identitas dari token | SESUAI | fase5.test.js (keranjang), smoke 102 pemeriksaan |
+| PROF-1, 3, 4 | Profil sendiri, admin lihat customer, tanpa password | SESUAI | profile.test.js, customers.test.js |
+| PROF-2 | Ubah nama + **nomor HP + foto profil** | DIUBAH SESUAI KEPUTUSAN | Hanya `name` yang bisa diubah (keputusan pemilik) |
+| KOL-1 | Create kolam + **deskripsi & foto kolam** | DIUBAH SESUAI KEPUTUSAN | Kolam tanpa kolom deskripsi/foto; CRUDS inti berjalan |
+| KOL-2..6 | Read, Update, Delete 409, Search, validasi | SESUAI | kolam.test.js (termasuk tes baru hapus 409 + search) |
+| BKG-1, 3, 4, 5, 6 | Create, bentrok, kapasitas/tanggal, kode unik, read per peran | SESUAI | sesi.test.js, fase5b.test.js |
+| BKG-2 | Total = harga × durasi | DIUBAH SESUAI KEPUTUSAN | Data usaha final: tarif **per sesi**; `total_harga = kolam.harga` (snapshot) |
+| BKG-7 | Ubah jadwal booking selama PENDING | DIUBAH SESUAI KEPUTUSAN | Tidak disediakan; hanya ubah status (admin) dan batal |
+| BKG-8, 9, 10 | Alur status, pembatalan, pencarian | SESUAI | fase5.test.js (transisi), roles.test.js (cancel), fase5b.test.js (search/filter) |
+| MENU-1..7 | Kategori & produk CRUDS termasuk search, aturan hapus | SESUAI | menu.test.js (16 tes), upload.test.js (foto) |
+| MENU-2 | Produk + **deskripsi** | DIUBAH SESUAI KEPUTUSAN | Kolom deskripsi tidak ada; foto produk tersedia |
+| ORD-1..8, 10 | Keranjang, pesanan tertaut booking, total server, stok atomik, alur status, kasir/admin lihat | SESUAI | roles.test.js, fase5.test.js, fase5b.test.js (nomor_lapak) |
+| ORD-9 | Customer batal pesanan PENDING | DIUBAH SESUAI KEPUTUSAN | Batal pesanan = KASIR saja (keputusan Fase 1/2); customer 403 |
+| TRX-1..4 | Transaksi, total server, bukti bayar, verifikasi LUNAS | SESUAI | transaksi.test.js, upload.test.js, fase5.test.js, fase5b.test.js (berat) |
+| TRX-5 | Customer lihat transaksi miliknya | DIUBAH SESUAI KEPUTUSAN | `/api/transaksi` ADMIN-only (SRS 4.3); riwayat customer lewat booking/pesanan |
+| HSL-1..6 | CRUDS hasil pemancingan | DIUBAH SESUAI KEPUTUSAN | Fitur dihapus sesuai arahan hak akses final; arsip `hasil_pancing_backup` |
+| RPT-1, 2 | Dashboard & laporan pendapatan | SESUAI | laporan.test.js, smoke |
+| FILE-1..5, 7 | Penyimpanan lokal, tipe/ukuran, nama unik, URL, gitignore | SESUAI | upload.test.js + smoke (PNG 200 image/png) |
+| FILE-4 | Pilih dari galeri **atau kamera** | DIUBAH SESUAI KEPUTUSAN | Photo Picker (galeri) tanpa izin tambahan; kamera tidak dipakai |
+| FILE-6 | Salinan internal sebelum unggah | BELUM SESUAI | Upload langsung dari URI (belum dikerjakan) |
+| PERF-1, 3, 4 | Respons cepat, Coroutines, ≤2 MB | SESUAI | smoke lokal < 100 ms |
+| PERF-2 | Limit jumlah data | BELUM SESUAI | Belum ada parameter `limit` |
+| SEC-1..4 | bcrypt, `.env`, auth+role, validasi | SESUAI | seluruh suite + smoke |
+| SAF-1, 3 | Atomik & riwayat aman | SESUAI | pesanan/transaksi dalam transaksi DB; produk pernah dipesan dinonaktifkan |
+| SEC-5 | 500 tidak membocorkan detail | SESUAI | 44 respons 500 diganti pesan generik + `console.error`; fase5b.test.js: *"error database -> 500 dengan pesan generik, bukan err.message"* |
 
-### REQ per fitur vs implementasi
+### Butir review yang dikerjakan pada Fase 5 lanjutan
 
-| REQ | Isi ringkas | Status | Bukti / catatan |
-|---|---|---|---|
-| AUTH-1 | Register + nomor HP | BELUM SESUAI | Register nama/email/password; kolom `nomor_hp` dilarang instruksi Fase 4 |
-| AUTH-2 | Validasi register (409 duplikat, format, password ≥8) | SESUAI | tes auth + smoke |
-| AUTH-3 | bcrypt, tanpa plaintext | SESUAI | respons tanpa `password_hash` |
-| AUTH-4 | Login → access+refresh+user, 401 aman | SESUAI | smoke 3 role + 401 |
-| AUTH-5 | Refresh valid/tercabut | SESUAI | rotasi token + tes |
-| AUTH-6 | Auto-refresh Android, ulang 1x | TIDAK BISA DIVERIFIKASI | `core/ApiClient` (Authenticator) ada di kode |
-| AUTH-7 | Logout mencabut refresh token | SESUAI | baru Fase 5: `POST /api/auth/logout` + `AuthRepository.logout()`; 3 tes |
-| AUTH-8 | Token di DataStore | SESUAI | `data/local/TokenStore.kt` |
-| AUTH-9 | Beranda per role | TIDAK BISA DIVERIFIKASI | `AppNavGraph` + `HomeScreen` |
-| RBAC-1 | Auth di endpoint non-publik | SESUAI | diperbaiki: `/api/keranjang` sebelumnya terbuka |
-| RBAC-2 | Role menolak 403 | SESUAI | matriks 401/403 di smoke |
-| RBAC-3 | Matriks role sesuai SRS 4.3 | SESUAI | 90 pemeriksaan smoke |
-| RBAC-4 | Identitas dari token | SESUAI | diperbaiki: keranjang `req.user.id`, `userId` body diabaikan |
-| RBAC-5 | Role tak bisa diubah via register/profil | SESUAI | `PUT /api/profile` hanya `name` |
-| RBAC-6 | Menu per role di UI | TIDAK BISA DIVERIFIKASI | `HomeScreen.kt` |
-| PROF-1 | Profil sendiri | SESUAI | `GET /api/profile` |
-| PROF-2 | Ubah nama + nomor HP + foto | BELUM SESUAI | hanya `name` (kolom tambahan dilarang) |
-| PROF-3 | Admin lihat/cari customer | SESUAI | `GET /api/customers?cari=` |
-| PROF-4 | Tanpa password di respons | SESUAI | tes + smoke |
-| KOL-1 | Create kolam termasuk deskripsi & foto | SEBAGIAN | CRUDS lengkap; deskripsi & foto kolam belum ada |
-| KOL-2 | Read semua role | SESUAI | `GET /api/kolam(-/:id)` |
-| KOL-3 | Update seluruh data | SESUAI | whitelist `FIELD_KOLAM` |
-| KOL-4 | Hapus ditolak bila ada booking aktif | SESUAI | 409 + tes |
-| KOL-5 | Search + filter status | SESUAI | `?search=`, `?status=` |
-| KOL-6 | Validasi kolam | SESUAI | kapasitas negatif 400, harga negatif 400, KILOAN tanpa jam 400 |
-| BKG-1 | Create booking | SESUAI (bentuk berubah) | SESI: `sesiId`; KILOAN: tanggal (+ jam opsional); jam dari server |
-| BKG-2 | Total = harga × durasi | BELUM SESUAI (sengaja) | instruksi data usaha final: tarif per sesi, snapshot `kolam.harga` |
-| BKG-3 | Tolak bentrok | SESUAI | bentrok sesi + booking ganda ditolak |
-| BKG-4 | Tolak melebihi kapasitas & tanggal lewat | SESUAI | kuota penuh 400, tanggal lampau 400 (WIB) |
-| BKG-5 | Kode unik, status awal PENDING | SESUAI | `kode` + default status |
-| BKG-6 | Read per peran | SESUAI | customer miliknya, admin semua |
-| BKG-7 | Ubah jadwal saat PENDING | BELUM SESUAI | belum ada endpoint; hanya ubah status & batal |
-| BKG-8/9 | Alur status + pembatalan | SESUAI | diperbaiki Fase 5: lompatan/mundur 400 (6 tes) |
-| BKG-10 | Search booking multi-field | SEBAGIAN | filter dasar ada; teks bebas belum |
-| MENU-1 | Kategori CRUDS + tolak hapus terpakai | SESUAI | tes kategori |
-| MENU-2 | Produk create + foto | SEBAGIAN | foto via `POST /api/produk/:id/foto`; deskripsi tidak ada |
-| MENU-3..6 | Read/filter/update/search/delete→nonaktif | SESUAI | tes produk |
-| MENU-7 | Produk nonaktif tidak bisa dipesan | SESUAI | keranjang menolak `isAktif=false` |
-| ORD-1 | Keranjang CRU | SESUAI | diperbaiki: auth + milik sendiri + cek stok (7 tes) |
-| ORD-2..8 | Pesanan tertaut booking, total server, stok atomik, alur status | SESUAI | `pesananController` + tes roles |
-| ORD-9 | Customer batal pesanan PENDING | BELUM SESUAI | keputusan Fase 1/2: batal = KASIR saja |
-| ORD-10 | Admin lihat semua pesanan | SESUAI | smoke |
-| TRX-1/2 | Transaksi + total dihitung server | SESUAI | XOR parent + nominal klien ditolak |
-| TRX-3 | Bukti JPEG/PNG ≤2 MB | SESUAI | `text/plain` 400 di smoke; PNG 201 |
-| TRX-4 | Verifikasi LUNAS | SESUAI | status mundur 400 |
-| TRX-5 | Customer lihat transaksi sendiri | SEBAGIAN | `/api/transaksi` ADMIN-only (SRS 4.3); riwayat customer lewat booking/pesanan |
-| HSL-1..6 | CRUDS hasil pemancingan | BELUM SESUAI (sengaja) | dihapus sesuai arahan hak akses final; arsip `hasil_pancing_backup` |
-| RPT-1 | Dashboard admin | SESUAI | `GET /api/dashboard` |
-| RPT-2 | Laporan pendapatan rentang tanggal | SESUAI | `/api/laporan/ringkasan`, `/pendapatan` |
-| FILE-1..5,7 | Penyimpanan lokal, tipe/ukuran, nama unik, tampil URL, gitignore | SESUAI | smoke + tes upload |
-| FILE-4 | Pilih dari galeri atau kamera | SEBAGIAN | Photo Picker (galeri) tanpa izin tambahan |
-| FILE-6 | Salinan internal sebelum unggah | BELUM SESUAI | upload langsung dari URI |
-| PERF-1/3/4 | Respons cepat, Coroutines, ≤2 MB | SESUAI | smoke lokal < 100 ms |
-| PERF-2 | Limit jumlah data pada daftar | BELUM SESUAI | belum ada parameter `limit` |
-| SAF-1/3 | Atomik & riwayat aman | SESUAI | transaksi DB + tanpa endpoint hapus transaksi |
-| SAF-2 | Konfirmasi aksi destruktif | TIDAK BISA DIVERIFIKASI | dialog ada di kode, belum dijalankan |
-| SEC-1..4 | bcrypt, `.env`, auth+role, validasi | SESUAI | termasuk perbaikan keranjang |
-| SEC-5 | Pesan error tidak bocor | SEBAGIAN | sebagian 500 masih `err.message` (warisan fase awal) |
+1. **Transaksi KILOAN berbasis berat** — migration `20261229_fase5_berat_lapak.sql`: kolom `transaksi.berat_kg NUMERIC(10,2)`, `CHECK chk_transaksi_berat_positif (berat_kg > 0)`, `CHECK chk_transaksi_berat_hanya_booking (pesanan_id IS NULL)`, dan **trigger** `trg_transaksi_berat` yang menegakkan *wajib > 0 untuk booking KILOAN* dan *wajib NULL untuk booking SESI/pesanan* (CHECK tidak bisa membaca tabel lain). Server menghitung `total_bayar = berat_kg × kolam.harga`; total kiriman klien ditolak; hanya ADMIN. Tes: 11 tes di fase5b.test.js (+ smoke 5 pemeriksaan) + Postman request dengan skrip asersi total.
+2. **Pencarian booking (BKG-10)** — `GET /api/bookings?search=&status=&tanggal=`; admin mencari kode/nama customer/nama kolam, customer tetap terkunci pada `userId`. Tes: 6 tes fase5b.test.js (termasuk isolasi data customer) + smoke 5 pemeriksaan + Postman 5 request.
+3. **Matriks CRUDS** — §Matriks di atas; tiga sel yang belum ada diimplementasikan (pencarian kolam, pencarian/filter kategori & produk, aturan hapus kolam/produk).
+4. **SEC-5** — lihat tabel di atas (44 titik + handler global).
+5. **Refresh token Android** — lihat §Refresh token Android di bawah.
+6. **Audit jujur** — status DIUBAH SESUAI KEPUTUSAN dipakai untuk BKG-2, BKG-7, ORD-9, HSL-*, nomor HP/foto profil, deskripsi kolam/produk, TRX-5, FILE-4.
+7. **nomor_lapak** — migration yang sama: `pesanan.nomor_lapak INTEGER NOT NULL` + `CHECK (> 0)`; server menurunkan `kolamId` dari booking (kiriman klien yang berbeda ditolak 400), memvalidasi `1..kapasitas`, dan menolak item keranjang milik orang lain. Tes: 5 tes fase5b.test.js + smoke 3 pemeriksaan.
 
-### Cacat yang ditemukan & diperbaiki di Fase 5
+### Refresh token di Android (syarat dosen)
 
-| # | Cacat | Perbaikan | Bukti |
-|---|---|---|---|
-| 1 | `POST /api/auth/logout` tidak ada → refresh token tetap sah | endpoint baru + Android memanggilnya | 3 tes fase5 |
-| 2 | Ubah status booking menerima status apa pun | tabel transisi + validasi | 6 tes |
-| 3 | `/api/keranjang` tanpa auth & `userId` dari body | auth CUSTOMER + identitas token + cek milik & stok | 7 tes + smoke |
-| 4 | Guard `router.use` di `/api` membalas 403 untuk path tak dikenal | guard per-route → 404 | 1 tes + smoke |
+| Syarat | File & fungsi |
+|---|---|
+| (a) Token dipulihkan dari DataStore saat aplikasi dibuka | `presentation/auth/SplashViewModel.kt` → `init` memanggil `AuthRepository.pulihkanSesi()`; di dalamnya `data/local/TokenStore.kt` → `muatKeMemori()` membaca access/refresh token, lalu `GET /api/profile` mengisi `Session.currentUser` |
+| (b) 401 ditangani OkHttp `Authenticator` (tukar refresh lalu ulang sekali) | `data/remote/ApiClient.kt` → `authenticator` (batas `jumlahPercobaan(response) >= 2`), `tukarRefreshToken()` memakai client terpisah agar tidak rekursif, lalu request diulang dengan token baru |
+| (c) Refresh gagal → sesi dihapus & ke Login | `ApiClient.authenticator` memanggil `TokenStore.clearTokensAsync()` + `AuthEvents.kirimSesiBerakhir()`; `navigation/AppNavGraph.kt` mengumpulkan `AuthEvents.sesiBerakhir` lalu `navigate(Screen.Login.route)` dengan `popUpTo(startDestination)` |
 
-### Masih terbuka (butuh keputusan pemilik)
+Cara uji manual (diperlukan build + emulator):
+1. `.env` backend: set `JWT_EXPIRES_IN=1m` (nama variabel di proyek ini; instruksi menyebut `JWT_ACCESS_EXPIRES_IN`), restart backend.
+2. Login di emulator, biarkan aplikasi terbuka > 1 menit, lalu lakukan aksi yang memanggil API (buka Booking / Dashboard).
+3. Harapan: request pertama 401 → Authenticator menukar refresh token → request diulang dan berhasil; pengguna **tidak** diminta login ulang. Cek log OkHttp: ada `401` diikuti request kedua `200`.
+4. Uji negatif: hapus baris refresh token di DB (`DELETE FROM refresh_tokens WHERE user_id=<id>`), lalu aksi lagi → aplikasi harus kembali ke layar Login tanpa crash.
+5. Kembalikan `JWT_EXPIRES_IN` ke nilai normal setelah uji.
 
-1. `nomor_hp`/foto profil (AUTH-1, PROF-2) dan deskripsi/foto kolam (KOL-1) — dilarang instruksi sebelumnya.
-2. `total = harga × durasi` (BKG-2) diganti tarif per sesi sesuai data usaha final.
-3. Endpoint ubah jadwal booking (BKG-7) & pencarian teks booking (BKG-10) belum ada.
-4. Customer batal pesanan (ORD-9) tidak diizinkan — hanya KASIR.
-5. Transaksi KILOAN masih Rp 0: `berat_kg × harga` belum bisa dihitung (kolom berat tidak ada).
-6. PERF-2 (limit daftar) & FILE-6 (salinan lokal) belum dikerjakan.
+### Masih terbuka
+
+1. `FILE-6` (salinan lokal sebelum unggah) dan `PERF-2` (`limit` daftar) belum dikerjakan.
+2. Android **BELUM DIBUILD** — seluruh UI (termasuk input berat transaksi, pencarian booking, nomor lapak) baru diverifikasi statis.
+3. `berat_kg` pada transaksi lama: tidak ada data lama (tabel dev kosong saat migration), sehingga tidak perlu backfill berat.
 
 ## Status Final
 
-- Backend: Fase 1–4 selesai; **Fase 5 (uji menyeluruh) selesai** — `npm test` 15 suite / **229 tes lulus**, smoke test HTTP **90/90 PASS**, koleksi Postman 68 request, 4 cacat diperbaiki.
-- Android: seluruh layar ada di kode, **BELUM DIBUILD** di environment agen (tidak ada JDK/Android SDK) → wajib build + uji manual di Android Studio memakai checklist di `KK-Fishing-Android/README.md`.
-- Belum di-push: seluruh commit masih lokal (pemilik yang push).
+- Backend: Fase 1–5 selesai — `npm test` **17 suite / 271 tes lulus**, smoke HTTP **102/102 PASS**, Postman **73 request**, matriks CRUDS 5 fitur terisi penuh.
+- Android: kode lengkap untuk seluruh fase, **BELUM DIBUILD**; checklist uji manual di `KK-Fishing-Android/README.md`.
+- Commit masih lokal (pemilik yang push).

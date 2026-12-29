@@ -1501,6 +1501,181 @@
               }
             }
           ]
+        },
+        {
+          "name": "Cari booking kode (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings?search=KF",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings?search=KF"
+              ]
+            },
+            "description": "Admin mencari berdasarkan kode booking, nama customer, atau nama kolam."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.be.within(200, 200));",
+                  "pm.test('envelope', () => pm.expect(pm.response.json()).to.have.property('success'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cari booking nama customer (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings?search=Budi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings?search=Budi"
+              ]
+            },
+            "description": "Pencarian nama customer hanya berlaku untuk ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.be.within(200, 200));",
+                  "pm.test('envelope', () => pm.expect(pm.response.json()).to.have.property('success'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter booking status (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings?status=PENDING",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings?status=PENDING"
+              ]
+            },
+            "description": "status: PENDING/DISETUJUI/BERLANGSUNG/SELESAI/DIBATALKAN; nilai lain 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.be.within(200, 200));",
+                  "pm.test('envelope', () => pm.expect(pm.response.json()).to.have.property('success'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter booking tanggal (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings?tanggal={{tanggalUji}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings?tanggal={{tanggalUji}}"
+              ]
+            },
+            "description": "Format YYYY-MM-DD; format salah 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.be.within(200, 200));",
+                  "pm.test('envelope', () => pm.expect(pm.response.json()).to.have.property('success'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cari booking (CUSTOMER: hanya miliknya)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings?search=KF",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings?search=KF"
+              ]
+            },
+            "description": "Customer tetap hanya melihat booking miliknya walau mencari kode milik orang lain."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.expect(pm.response.code).to.be.within(200, 200));",
+                  "pm.test('envelope', () => pm.expect(pm.response.json()).to.have.property('success'));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2134,7 +2309,7 @@
       "description": "",
       "item": [
         {
-          "name": "Buat pesanan dari keranjang (CUSTOMER)",
+          "name": "Buat pesanan dari keranjang + nomor lapak (CUSTOMER)",
           "request": {
             "method": "POST",
             "header": [
@@ -2159,10 +2334,10 @@
                 "from-cart"
               ]
             },
-            "description": "",
+            "description": "nomorLapak wajib (1..kapasitas kolam booking); kolam diturunkan dari booking. Di luar rentang / item keranjang orang lain ditolak 400.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"kolamId\": \"{{kolamId}}\",\n  \"itemIds\": [\n    \"{{keranjangItemId}}\"\n  ]\n}",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"kolamId\": \"{{kolamId}}\",\n  \"nomorLapak\": 1,\n  \"itemIds\": [\n    \"{{keranjangItemId}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2362,7 +2537,7 @@
           ]
         },
         {
-          "name": "Catat transaksi booking KILOAN (ADMIN)",
+          "name": "Catat transaksi booking KILOAN 2 kg (ADMIN)",
           "request": {
             "method": "POST",
             "header": [
@@ -2386,10 +2561,10 @@
                 "transaksi"
               ]
             },
-            "description": "",
+            "description": "Kolam kiloan: wajib beratKg > 0. Total dihitung server = beratKg x harga per kg (2 x Rp35.000 = Rp70.000). Berat 0/negatif/bukan angka ditolak 400.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"bookingId\": \"{{bookingKiloanId}}\",\n  \"metodeBayar\": \"TRANSFER\"\n}",
+              "raw": "{\n  \"bookingId\": \"{{bookingKiloanId}}\",\n  \"metodeBayar\": \"TUNAI\",\n  \"beratKg\": 2\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2404,7 +2579,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 201-201', () => pm.expect(pm.response.code).to.be.within(201, 201));",
-                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });"
+                  "pm.test('envelope {success, message/data}', () => { const b = pm.response.json(); pm.expect(b).to.have.property('success'); });",
+                  "pm.test('total = berat x harga per kg', () => { const d = pm.response.json().data; pm.expect(Number(d.totalBayar)).to.eql(Number(d.beratKg) * 35000); });"
                 ]
               }
             }
