@@ -6,7 +6,9 @@ const ZONA = 'Asia/Jakarta';
 
 // Date "sekarang" (bisa di-override tes).
 function sekarang() {
-  const uji = process.env.WAKTU_UJI;
+  // WAKTU_UJI hanya dihormati saat NODE_ENV=test (jest). Di server normal env ini
+  // diabaikan supaya waktu tidak bisa dibekukan dari luar tes.
+  const uji = process.env.NODE_ENV === 'test' ? process.env.WAKTU_UJI : undefined;
   if (uji) {
     const d = new Date(uji);
     if (!Number.isNaN(d.getTime())) return d;
